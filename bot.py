@@ -11,8 +11,9 @@ PAGE_CHANNEL_ID = os.getenv("BUFFER_CHANNEL_IDS", "6ad4ee63778b240e2f4a7dcc").sp
 
 HISTORY_FILE = "posted_movies.json"
 
-# All Official Links & Platforms (Updated APK & WhatsApp Channel Links)
+# All Official Links & Platforms (Updated APK, Gaming & WhatsApp Links)
 APK_LINK = "https://drive.google.com/file/d/1FhXF6l0b0VSeQ6FF7YxaT7MlN64VY9Ko/view?usp=sharing"
+SHELF_SORT_APK_LINK = "https://drive.google.com/file/d/1HQ5u--Y8IReXRowrb0uOHfiER5nXD6yy/view?usp=sharing"
 WHATSAPP_LINK = "https://chat.whatsapp.com/L02vNHjowvW83MLbJVqIwC?s=cl&p=a&mlu=4&ilr=4"
 WHATSAPP_CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb9dDgtBPzjYQWsyKg0u"
 FB_PAGE_LINK = "https://www.facebook.com/profile.php?id=61595278122419"
@@ -115,7 +116,7 @@ def post_to_buffer(movie, scheduled_time):
     runtime_str = f"{runtime} mins" if runtime else "Feature Film"
     tagline_str = f"\"{tagline}\"\n\n" if tagline else ""
     
-    # Detailed Styled Post Text Layout
+    # Detailed Styled Post Text Layout with Shelf Sort Game Integration
     post_text = (
         f"🎬 {title}\n"
         f"{tagline_str}"
@@ -137,6 +138,9 @@ def post_to_buffer(movie, scheduled_time):
         f"🔗 {WHATSAPP_CHANNEL_LINK}\n\n"
         f"☕ 𝗦𝗨𝗣𝗣𝗢𝗥𝗧 𝗩𝗜𝗔 𝗣𝗔𝗬𝗣𝗔𝗟:\n"
         f"🔗 {PAYPAL_LINK}\n\n"
+        f"🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
+        f"🧠 Challenge your tactical sorting skills in Shelf Sort, an addictive puzzle game featuring multiple difficulty modes, strategic shelf organization, and immersive brain-teasing fun!\n"
+        f"🚀 Download Game: {SHELF_SORT_APK_LINK}\n\n"
         f"📲 𝗜𝗡𝗦𝗧𝗔𝗟𝗟 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗔𝗣𝗞 👇\n"
         f"🚀 Download App: {APK_LINK}"
     )
