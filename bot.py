@@ -13,7 +13,7 @@ HISTORY_FILE = "posted_movies.json"
 
 # All Official Links & Platforms (Updated APK, Gaming & WhatsApp Links)
 APK_LINK = "https://drive.google.com/file/d/1FhXF6l0b0VSeQ6FF7YxaT7MlN64VY9Ko/view?usp=sharing"
-SHELF_SORT_APK_LINK = "https://drive.google.com/file/d/1HQ5u--Y8IReXRowrb0uOHfiER5nXD6yy/view?usp=sharing"
+SHELF_SORT_APK_LINK = "https://drive.google.com/file/d/1XL7j33jXWYO1NScz1EJuwgJ_7vu2rKkN/view?usp=sharing"
 WHATSAPP_LINK = "https://chat.whatsapp.com/L02vNHjowvW83MLbJVqIwC?s=cl&p=a&mlu=4&ilr=4"
 WHATSAPP_CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb9dDgtBPzjYQWsyKg0u"
 FB_PAGE_LINK = "https://www.facebook.com/profile.php?id=61595278122419"
