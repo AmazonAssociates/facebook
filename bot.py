@@ -11,9 +11,10 @@ PAGE_CHANNEL_ID = os.getenv("BUFFER_CHANNEL_IDS", "6ad4ee63778b240e2f4a7dcc").sp
 
 HISTORY_FILE = "posted_movies.json"
 
-# All Official Links & Platforms (Updated APK, Gaming & WhatsApp Links)
+# All Official Links & Platforms (Updated with Film Box, Shelf Sort & Mega Mart Sort APK Links)
 APK_LINK = "https://drive.google.com/file/d/1FhXF6l0b0VSeQ6FF7YxaT7MlN64VY9Ko/view?usp=sharing"
 SHELF_SORT_APK_LINK = "https://drive.google.com/file/d/1XL7j33jXWYO1NScz1EJuwgJ_7vu2rKkN/view?usp=sharing"
+MEGA_MART_SORT_APK_LINK = "https://drive.google.com/file/d/1622nqjomPAbcGp72MnAb7PQbEa5D54lY/view?usp=drive_link"
 WHATSAPP_LINK = "https://chat.whatsapp.com/L02vNHjowvW83MLbJVqIwC?s=cl&p=a&mlu=4&ilr=4"
 WHATSAPP_CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb9dDgtBPzjYQWsyKg0u"
 FB_PAGE_LINK = "https://www.facebook.com/profile.php?id=61595278122419"
@@ -116,7 +117,7 @@ def post_to_buffer(movie, scheduled_time):
     runtime_str = f"{runtime} mins" if runtime else "Feature Film"
     tagline_str = f"\"{tagline}\"\n\n" if tagline else ""
     
-    # Detailed Styled Post Text Layout with Shelf Sort Game Integration
+    # Detailed Styled Post Text Layout with Shelf Sort & Mega Mart Sort Game Integration
     post_text = (
         f"🎬 {title}\n"
         f"{tagline_str}"
@@ -141,6 +142,9 @@ def post_to_buffer(movie, scheduled_time):
         f"🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
         f"🧠 Challenge your tactical sorting skills in Shelf Sort, an addictive puzzle game featuring multiple difficulty modes, strategic shelf organization, and immersive brain-teasing fun!\n"
         f"🚀 Download Game: {SHELF_SORT_APK_LINK}\n\n"
+        f"🛒 𝗠𝗘𝗚𝗔 𝗠𝗔𝗥𝗧 𝗦𝗢𝗥𝗧 - 𝗦𝗨𝗣𝗘𝗥𝗠𝗔𝗥𝗞𝗘𝗧 𝗣𝗨𝗭𝗭𝗟𝗘:\n"
+        f"🏪 Master fast-paced retail organization in Mega Mart Sort! Match, stack, and clear vibrant supermarket aisles across escalating levels designed to sharpen your focus and strategy.\n"
+        f"🚀 Download Game: {MEGA_MART_SORT_APK_LINK}\n\n"
         f"📲 𝗜𝗡𝗦𝗧𝗔𝗟𝗟 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗔𝗣𝗞 👇\n"
         f"🚀 Download App: {APK_LINK}"
     )
