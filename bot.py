@@ -11,11 +11,12 @@ PAGE_CHANNEL_ID = os.getenv("BUFFER_CHANNEL_IDS", "6ad4ee63778b240e2f4a7dcc").sp
 
 HISTORY_FILE = "posted_movies.json"
 
-# All Official Links & Platforms (Film Box, Shelf Sort, Mega Mart Sort & World Scriptures APK Links)
+# All Official Links & Platforms (Film Box, Shelf Sort, Mega Mart Sort, World Scriptures & Woodslide APK Links)
 APK_LINK = "https://drive.google.com/file/d/1FhXF6l0b0VSeQ6FF7YxaT7MlN64VY9Ko/view?usp=sharing"
 SHELF_SORT_APK_LINK = "https://drive.google.com/file/d/1XL7j33jXWYO1NScz1EJuwgJ_7vu2rKkN/view?usp=sharing"
 MEGA_MART_SORT_APK_LINK = "https://drive.google.com/file/d/1622nqjomPAbcGp72MnAb7PQbEa5D54lY/view?usp=drive_link"
 WORLD_SCRIPTURES_APK_LINK = "https://drive.google.com/file/d/1U22iR9v96hOv_WTgSnnoqcgCSXIvCsnY/view?usp=sharing"
+WOODSLIDE_APK_LINK = "https://drive.google.com/file/d/1XoAxyMRfOm7MSpuz3-JNp3j5U9-SOLNQ/view?usp=sharing"
 WHATSAPP_LINK = "https://chat.whatsapp.com/L02vNHjowvW83MLbJVqIwC?s=cl&p=a&mlu=4&ilr=4"
 WHATSAPP_CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb9dDgtBPzjYQWsyKg0u"
 FB_PAGE_LINK = "https://www.facebook.com/profile.php?id=61595278122419"
@@ -138,6 +139,9 @@ def post_to_buffer(movie, scheduled_time):
         f"📖 𝗪𝗢𝗥𝗟𝗗 𝗦𝗖𝗥𝗜𝗣𝗧𝗨𝗥𝗘𝗦 - 𝗠𝗨𝗟𝗧𝗜𝗙𝗔𝗜𝗧𝗛 𝗟𝗜𝗕𝗥𝗔𝗥𝗬:\n"
         f"🕊️ World Scriptures brings sacred texts from world religions—including Christianity, Judaism, Islam, and more—into one clean digital library for reading, listening, and study. Explore the Holy Bible (Old and New Testaments across Modern English, King James Version, and Bible in Basic English), the Holy Quran (English Pickthall translation and Arabic Uthmani text), and multilingual editions like Portuguese (Bíblia Almeida) and French (Bible de l'Épée). Includes audio narration, illustrated story cards, instant verse search, light/dark modes, and Download All for offline access.\n"
         f"🚀 Download App: {WORLD_SCRIPTURES_APK_LINK}\n\n"
+        f"🪵 𝗪𝗢𝗢𝗗𝗦𝗟𝗜𝗗𝗘 - 𝗦𝗟𝗜𝗗𝗜𝗡𝗚 𝗣𝗨𝗭𝗭𝗟𝗘:\n"
+        f"🧩 Slide wooden tiles smoothly into place across Classic, Time Attack, Move Limit, Word Builder, Blind Memory, Zen, and Daily Puzzle modes on 3×3 to 6×6 boards with Easy through Master difficulty, Numbers, Letters, Emoji, and Picture tiles (Sunset, Galaxy, Aurora), Undo, Hint, and best-move tracking.\n"
+        f"🚀 Download Game: {WOODSLIDE_APK_LINK}\n\n"
         f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n"
         f"🔗 {BLOGGER_LINK}\n\n"
         f"📘 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗣𝗔𝗚𝗘:\n"
