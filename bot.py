@@ -11,7 +11,7 @@ PAGE_CHANNEL_ID = os.getenv("BUFFER_CHANNEL_IDS", "6ad4ee63778b240e2f4a7dcc").sp
 
 HISTORY_FILE = "posted_movies.json"
 
-# All Official Links & Platforms (Updated with Film Box, Shelf Sort, Mega Mart Sort & World Scriptures APK Links)
+# All Official Links & Platforms (Film Box, Shelf Sort, Mega Mart Sort & World Scriptures APK Links)
 APK_LINK = "https://drive.google.com/file/d/1FhXF6l0b0VSeQ6FF7YxaT7MlN64VY9Ko/view?usp=sharing"
 SHELF_SORT_APK_LINK = "https://drive.google.com/file/d/1XL7j33jXWYO1NScz1EJuwgJ_7vu2rKkN/view?usp=sharing"
 MEGA_MART_SORT_APK_LINK = "https://drive.google.com/file/d/1622nqjomPAbcGp72MnAb7PQbEa5D54lY/view?usp=drive_link"
@@ -118,7 +118,7 @@ def post_to_buffer(movie, scheduled_time):
     runtime_str = f"{runtime} mins" if runtime else "Feature Film"
     tagline_str = f"\"{tagline}\"\n\n" if tagline else ""
     
-    # Detailed Styled Post Text Layout with Shelf Sort, Mega Mart Sort & World Scriptures Integration
+    # APKs & Descriptions placed right where the links/promo section begins, followed by Blogger, Socials & Support
     post_text = (
         f"🎬 {title}\n"
         f"{tagline_str}"
@@ -126,6 +126,18 @@ def post_to_buffer(movie, scheduled_time):
         f"⏱️ Runtime: {runtime_str} | 🎭 Genres: {genres}\n\n"
         f"📖 𝗦𝗧𝗢𝗥𝗬 𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪:\n{overview}\n\n"
         f"🍿 Stream thousands of movies in full HD on FILM BOX!\n\n"
+        f"📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗔𝗣𝗣:\n"
+        f"🎬 Watch movies and series on the go with the official FILM BOX Android app—smooth streaming, quick browsing, and instant entertainment anytime.\n"
+        f"🚀 Download App: {APK_LINK}\n\n"
+        f"🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
+        f"🧠 Challenge your tactical sorting skills in Shelf Sort, an addictive puzzle game featuring multiple difficulty modes, strategic shelf organization, and immersive brain-teasing fun!\n"
+        f"🚀 Download Game: {SHELF_SORT_APK_LINK}\n\n"
+        f"🛒 𝗠𝗘𝗚𝗔 𝗠𝗔𝗥𝗧 𝗦𝗢𝗥𝗧 - 𝗦𝗨𝗣𝗘𝗥𝗠𝗔𝗥𝗞𝗘𝗧 𝗣𝗨𝗭𝗭𝗟𝗘:\n"
+        f"🏪 Master fast-paced retail organization in Mega Mart Sort! Match, stack, and clear vibrant supermarket aisles across escalating levels designed to sharpen your focus and strategy.\n"
+        f"🚀 Download Game: {MEGA_MART_SORT_APK_LINK}\n\n"
+        f"📖 𝗪𝗢𝗥𝗟𝗗 𝗦𝗖𝗥𝗜𝗣𝗧𝗨𝗥𝗘𝗦 - 𝗠𝗨𝗟𝗧𝗜𝗙𝗔𝗜𝗧𝗛 𝗟𝗜𝗕𝗥𝗔𝗥𝗬:\n"
+        f"🕊️ World Scriptures brings sacred texts from world religions—including Christianity, Judaism, Islam, and more—into one clean digital library for reading, listening, and study. Explore the Holy Bible (Old and New Testaments across Modern English, King James Version, and Bible in Basic English), the Holy Quran (English Pickthall translation and Arabic Uthmani text), and multilingual editions like Portuguese (Bíblia Almeida) and French (Bible de l'Épée). Includes audio narration, illustrated story cards, instant verse search, light/dark modes, and Download All for offline access.\n"
+        f"🚀 Download App: {WORLD_SCRIPTURES_APK_LINK}\n\n"
         f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n"
         f"🔗 {BLOGGER_LINK}\n\n"
         f"📘 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗣𝗔𝗚𝗘:\n"
@@ -139,18 +151,7 @@ def post_to_buffer(movie, scheduled_time):
         f"📢 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗖𝗛𝗔𝗡𝗡𝗘𝗟:\n"
         f"🔗 {WHATSAPP_CHANNEL_LINK}\n\n"
         f"☕ 𝗦𝗨𝗣𝗣𝗢𝗥𝗧 𝗩𝗜𝗔 𝗣𝗔𝗬𝗣𝗔𝗟:\n"
-        f"🔗 {PAYPAL_LINK}\n\n"
-        f"🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
-        f"🧠 Challenge your tactical sorting skills in Shelf Sort, an addictive puzzle game featuring multiple difficulty modes, strategic shelf organization, and immersive brain-teasing fun!\n"
-        f"🚀 Download Game: {SHELF_SORT_APK_LINK}\n\n"
-        f"🛒 𝗠𝗘𝗚𝗔 𝗠𝗔𝗥𝗧 𝗦𝗢𝗥𝗧 - 𝗦𝗨𝗣𝗘𝗥𝗠𝗔𝗥𝗞𝗘𝗧 𝗣𝗨𝗭𝗭𝗟𝗘:\n"
-        f"🏪 Master fast-paced retail organization in Mega Mart Sort! Match, stack, and clear vibrant supermarket aisles across escalating levels designed to sharpen your focus and strategy.\n"
-        f"🚀 Download Game: {MEGA_MART_SORT_APK_LINK}\n\n"
-        f"📖 𝗪𝗢𝗥𝗟𝗗 𝗦𝗖𝗥𝗜𝗣𝗧𝗨𝗥𝗘𝗦 - 𝗠𝗨𝗟𝗧𝗜𝗙𝗔𝗜𝗧𝗛 𝗟𝗜𝗕𝗥𝗔𝗥𝗬:\n"
-        f"🕊️ Read, listen, and study sacred texts from world religions—including the Holy Bible, the Holy Quran, and multilingual editions—offline anytime.\n"
-        f"🚀 Download App: {WORLD_SCRIPTURES_APK_LINK}\n\n"
-        f"📲 𝗜𝗡𝗦𝗧𝗔𝗟𝗟 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗔𝗣𝗞 👇\n"
-        f"🚀 Download App: {APK_LINK}"
+        f"🔗 {PAYPAL_LINK}"
     )
     
     graphql_url = "https://api.buffer.com"
