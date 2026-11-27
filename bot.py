@@ -11,12 +11,12 @@ PAGE_CHANNEL_ID = os.getenv("BUFFER_CHANNEL_IDS", "6ad4ee63778b240e2f4a7dcc").sp
 
 HISTORY_FILE = "posted_movies.json"
 
-# All Official Links & Platforms (Film Box, Shelf Sort, Mega Mart Sort, World Scriptures & Woodslide APK Links)
-APK_LINK = "https://drive.google.com/file/d/1FhXF6l0b0VSeQ6FF7YxaT7MlN64VY9Ko/view?usp=sharing"
-SHELF_SORT_APK_LINK = "https://drive.google.com/file/d/1XL7j33jXWYO1NScz1EJuwgJ_7vu2rKkN/view?usp=sharing"
-MEGA_MART_SORT_APK_LINK = "https://drive.google.com/file/d/1622nqjomPAbcGp72MnAb7PQbEa5D54lY/view?usp=drive_link"
-WORLD_SCRIPTURES_APK_LINK = "https://drive.google.com/file/d/1U22iR9v96hOv_WTgSnnoqcgCSXIvCsnY/view?usp=sharing"
-WOODSLIDE_APK_LINK = "https://drive.google.com/file/d/1XoAxyMRfOm7MSpuz3-JNp3j5U9-SOLNQ/view?usp=sharing"
+# Official App Links & Platforms
+FILM_BOX_LINK = "https://drive.google.com/file/d/1eNO6ClWqPI0ePXBOdURvJ8j4WHaPb9TN/view?usp=sharing"
+SHELF_SORT_LINK = "https://drive.google.com/file/d/1nM02IkAQLLxzpiWlxg-qqOFhQrFsbIrq/view?usp=sharing"
+MEGA_MART_SORT_LINK = "https://drive.google.com/file/d/1kGV2DVJi9TqSXQ6TaficLgYUXZGTUh1i/view?usp=drive_link"
+WORLD_SCRIPTURES_LINK = "https://drive.google.com/file/d/1inBpnvbO881w94TNaZvKNwCCuVQseMu_/view?usp=drive_link"
+WOODSLIDE_LINK = "https://drive.google.com/file/d/1hAD42WUxKGa-JFKp7xVw95GiL3m5oNDw/view?usp=sharing"
 WHATSAPP_LINK = "https://chat.whatsapp.com/L02vNHjowvW83MLbJVqIwC?s=cl&p=a&mlu=4&ilr=4"
 WHATSAPP_CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb9dDgtBPzjYQWsyKg0u"
 FB_PAGE_LINK = "https://www.facebook.com/profile.php?id=61595278122419"
@@ -42,14 +42,14 @@ GENRES = {
 def load_history():
     if os.path.exists(HISTORY_FILE):
         try:
-            with open(HISTORY_FILE, "r") as f:
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
                 return set(json.load(f))
-        except:
+        except Exception:
             return set()
     return set()
 
 def save_history(posted_ids):
-    with open(HISTORY_FILE, "w") as f:
+    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(list(posted_ids), f)
 
 def fetch_movie_details(movie_id):
@@ -65,15 +65,14 @@ def fetch_movie_details(movie_id):
 def fetch_category_movies(genre_name, genre_id, posted_ids):
     for page in range(1, 6):
         url = f"https://api.themoviedb.org/3/discover/movie?api_key={TMDB_API_KEY}&with_genres={genre_id}&sort_by=popularity.desc&page={page}"
-        response = requests.get(url)
+        response = requests.get(url, timeout=30)
         if response.status_code == 200:
             results = response.json().get("results", [])
             for movie in results:
                 movie_id = movie.get("id")
                 if movie_id and movie_id not in posted_ids:
-                    # Fetch rich detailed metadata to ensure thorough description
                     details = fetch_movie_details(movie_id)
-                    
+
                     title = movie.get("title") or details.get("title", "Unknown Title")
                     overview = details.get("overview") or movie.get("overview", "No description available for this cinematic release.")
                     release_date = details.get("release_date") or movie.get("release_date", "Coming Soon")
@@ -81,7 +80,7 @@ def fetch_category_movies(genre_name, genre_id, posted_ids):
                     vote_count = details.get("vote_count", 0)
                     tagline = details.get("tagline", "")
                     runtime = details.get("runtime", 0)
-                    
+
                     genres_list = details.get("genres", [])
                     genres_str = ", ".join([g.get("name", "") for g in genres_list]) if genres_list else genre_name
 
@@ -113,13 +112,12 @@ def post_to_buffer(movie, scheduled_time):
     runtime = movie.get("runtime", 0)
     genres = movie.get("genres", "")
     poster_url = movie.get("poster_url", "")
-    
+
     due_at_iso = scheduled_time.strftime("%Y-%m-%dT%H:%M:%SZ")
-    
+
     runtime_str = f"{runtime} mins" if runtime else "Feature Film"
     tagline_str = f"\"{tagline}\"\n\n" if tagline else ""
-    
-    # APKs & Descriptions placed right where the links/promo section begins, followed by Blogger, Socials & Support
+
     post_text = (
         f"🎬 {title}\n"
         f"{tagline_str}"
@@ -127,21 +125,21 @@ def post_to_buffer(movie, scheduled_time):
         f"⏱️ Runtime: {runtime_str} | 🎭 Genres: {genres}\n\n"
         f"📖 𝗦𝗧𝗢𝗥𝗬 𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪:\n{overview}\n\n"
         f"🍿 Stream thousands of movies in full HD on FILM BOX!\n\n"
-        f"📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗔𝗣𝗣:\n"
+        f"📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
         f"🎬 Watch movies and series on the go with the official FILM BOX Android app—smooth streaming, quick browsing, and instant entertainment anytime.\n"
-        f"🚀 Download App: {APK_LINK}\n\n"
+        f"🚀 Install: {FILM_BOX_LINK}\n\n"
         f"🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
         f"🧠 Challenge your tactical sorting skills in Shelf Sort, an addictive puzzle game featuring multiple difficulty modes, strategic shelf organization, and immersive brain-teasing fun!\n"
-        f"🚀 Download Game: {SHELF_SORT_APK_LINK}\n\n"
+        f"🚀 Install: {SHELF_SORT_LINK}\n\n"
         f"🛒 𝗠𝗘𝗚𝗔 𝗠𝗔𝗥𝗧 𝗦𝗢𝗥𝗧 - 𝗦𝗨𝗣𝗘𝗥𝗠𝗔𝗥𝗞𝗘𝗧 𝗣𝗨𝗭𝗭𝗟𝗘:\n"
         f"🏪 Master fast-paced retail organization in Mega Mart Sort! Match, stack, and clear vibrant supermarket aisles across escalating levels designed to sharpen your focus and strategy.\n"
-        f"🚀 Download Game: {MEGA_MART_SORT_APK_LINK}\n\n"
+        f"🚀 Install: {MEGA_MART_SORT_LINK}\n\n"
         f"📖 𝗪𝗢𝗥𝗟𝗗 𝗦𝗖𝗥𝗜𝗣𝗧𝗨𝗥𝗘𝗦 - 𝗠𝗨𝗟𝗧𝗜𝗙𝗔𝗜𝗧𝗛 𝗟𝗜𝗕𝗥𝗔𝗥𝗬:\n"
         f"🕊️ World Scriptures brings sacred texts from world religions—including Christianity, Judaism, Islam, and more—into one clean digital library for reading, listening, and study. Explore the Holy Bible (Old and New Testaments across Modern English, King James Version, and Bible in Basic English), the Holy Quran (English Pickthall translation and Arabic Uthmani text), and multilingual editions like Portuguese (Bíblia Almeida) and French (Bible de l'Épée). Includes audio narration, illustrated story cards, instant verse search, light/dark modes, and Download All for offline access.\n"
-        f"🚀 Download App: {WORLD_SCRIPTURES_APK_LINK}\n\n"
+        f"🚀 Install: {WORLD_SCRIPTURES_LINK}\n\n"
         f"🪵 𝗪𝗢𝗢𝗗𝗦𝗟𝗜𝗗𝗘 - 𝗦𝗟𝗜𝗗𝗜𝗡𝗚 𝗣𝗨𝗭𝗭𝗟𝗘:\n"
         f"🧩 Slide wooden tiles smoothly into place across Classic, Time Attack, Move Limit, Word Builder, Blind Memory, Zen, and Daily Puzzle modes on 3×3 to 6×6 boards with Easy through Master difficulty, Numbers, Letters, Emoji, and Picture tiles (Sunset, Galaxy, Aurora), Undo, Hint, and best-move tracking.\n"
-        f"🚀 Download Game: {WOODSLIDE_APK_LINK}\n\n"
+        f"🚀 Install: {WOODSLIDE_LINK}\n\n"
         f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n"
         f"🔗 {BLOGGER_LINK}\n\n"
         f"📘 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗣𝗔𝗚𝗘:\n"
@@ -157,9 +155,9 @@ def post_to_buffer(movie, scheduled_time):
         f"☕ 𝗦𝗨𝗣𝗣𝗢𝗥𝗧 𝗩𝗜𝗔 𝗣𝗔𝗬𝗣𝗔𝗟:\n"
         f"🔗 {PAYPAL_LINK}"
     )
-    
+
     graphql_url = "https://api.buffer.com"
-    
+
     input_data = {
         "text": post_text,
         "channelId": PAGE_CHANNEL_ID,
@@ -197,13 +195,13 @@ def post_to_buffer(movie, scheduled_time):
             "input": input_data
         }
     }
-    
+
     headers = {
         "Authorization": f"Bearer {BUFFER_API_KEY}",
         "Content-Type": "application/json"
     }
-    
-    res = requests.post(graphql_url, json=mutation, headers=headers)
+
+    res = requests.post(graphql_url, json=mutation, headers=headers, timeout=30)
     res_json = res.json()
     print(f"Scheduled '{title}' for {due_at_iso} on Facebook Page: {res_json}")
 
@@ -211,10 +209,10 @@ if __name__ == "__main__":
     if not TMDB_API_KEY or not BUFFER_API_KEY:
         print("Missing required environment variables!")
         exit(1)
-        
+
     posted_ids = load_history()
     selected_movies = []
-    
+
     for genre_name, genre_id in GENRES.items():
         movie = fetch_category_movies(genre_name, genre_id, posted_ids)
         if movie:
@@ -222,13 +220,13 @@ if __name__ == "__main__":
             posted_ids.add(movie["id"])
             if len(selected_movies) >= 10:
                 break
-                
+
     print(f"Selected {len(selected_movies)} new unique movies across categories.")
-    
+
     start_time = datetime.now(timezone.utc) + timedelta(minutes=10)
-    
+
     for idx, movie in enumerate(selected_movies):
         post_time = start_time + timedelta(hours=idx)
         post_to_buffer(movie, post_time)
-        
+
     save_history(posted_ids)
