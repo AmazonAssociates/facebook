@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import sys
@@ -7,12 +8,23 @@ import requests
 
 # Configuration & Credentials
 TMDB_API_KEY = os.getenv("TMDB_API_KEY")
-FB_PAGE_ID = os.getenv("FB_PAGE_ID", "61595278122419")
+FB_PAGE_ID = os.getenv("FB_PAGE_ID", "1392307687299232")
 FB_PAGE_ACCESS_TOKEN = os.getenv("FB_PAGE_ACCESS_TOKEN")
 
+BUFFER_API_KEY = os.getenv("BUFFER_API_KEY")
+BUFFER_FB_CHANNEL_ID = os.getenv("BUFFER_FB_CHANNEL_ID")
+
 GRAPH_API_VERSION = "v22.0"
+BUFFER_GRAPHQL_URL = "https://api.buffer.com"
 HISTORY_FILE = "posted_movies.json"
-MAX_POSTS_PER_RUN = 10
+
+DIRECT_FB_COUNT = 10
+BUFFER_FB_COUNT = 10
+TOTAL_NEEDED = DIRECT_FB_COUNT + BUFFER_FB_COUNT
+
+BUFFER_START_DELAY_HOURS = 1
+BUFFER_INTERVAL_HOURS = 1
+
 REQUEST_TIMEOUT = 30
 POST_DELAY_SECONDS = 3
 
@@ -38,7 +50,6 @@ PAYPAL_LINK = (
     "https://www.paypal.com/donate?business=lomalianorman@gmail.com&currency_code=USD"
 )
 
-# TMDB Category / Genre IDs
 GENRES: Dict[str, int] = {
     "Action": 28,
     "Comedy": 35,
@@ -54,7 +65,6 @@ GENRES: Dict[str, int] = {
 
 
 def load_history() -> Set[int]:
-  """Loads previously published TMDB movie IDs from disk."""
   if not os.path.exists(HISTORY_FILE):
     return set()
   try:
@@ -66,13 +76,11 @@ def load_history() -> Set[int]:
 
 
 def save_history(posted_ids: Set[int]) -> None:
-  """Persists published TMDB movie IDs to disk."""
   with open(HISTORY_FILE, "w", encoding="utf-8") as f:
     json.dump(sorted(posted_ids), f, indent=2)
 
 
 def fetch_movie_details(movie_id: int) -> Dict[str, Any]:
-  """Retrieves extended metadata for a single TMDB movie."""
   url = f"https://api.themoviedb.org/3/movie/{movie_id}"
   try:
     response = requests.get(
@@ -88,7 +96,6 @@ def fetch_movie_details(movie_id: int) -> Dict[str, Any]:
 def fetch_category_movie(
     genre_name: str, genre_id: int, excluded_ids: Set[int]
 ) -> Optional[Dict[str, Any]]:
-  """Finds the top unposted popular movie for a given TMDB genre across up to 50 pages."""
   for page in range(1, 51):
     url = "https://api.themoviedb.org/3/discover/movie"
     params = {
@@ -162,8 +169,31 @@ def fetch_category_movie(
   return None
 
 
+def build_caption(
+    movie: Dict[str, Any], include_comment_note: bool = True
+) -> str:
+  runtime_str = f"{movie['runtime']} mins" if movie["runtime"] else "Feature Film"
+  tagline_str = f'"{movie["tagline"]}"\n\n' if movie["tagline"] else ""
+  comment_line = (
+      "👇 Official app install links & community channels are in the first"
+      " comment!\n\n"
+      if include_comment_note
+      else ""
+  )
+  return (
+      f"🎬 {movie['title']}\n"
+      f"{tagline_str}"
+      f"📅 Release: {movie['release_date']} | ⭐ Rating:"
+      f" {movie['vote_average']}/10 ({movie['vote_count']} votes)\n"
+      f"⏱️ Runtime: {runtime_str} | 🎭 Genres: {movie['genres']}\n\n"
+      f"📖 𝗦𝗧𝗢𝗥𝗬 𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪:\n{movie['overview']}\n\n"
+      "🍿 Stream thousands of movies in full HD on FILM BOX!\n"
+      f"{comment_line}"
+      "#FilmBox #Movies #TrendingMovies #Cinema #MovieNight"
+  )
+
+
 def build_links_comment() -> str:
-  """Builds the structured first comment containing all official app descriptions and links."""
   return (
       "📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
       "🎬 Watch movies and series on the go with the official FILM BOX Android"
@@ -214,7 +244,6 @@ def build_links_comment() -> str:
 
 
 def post_links_comment(post_id: str) -> None:
-  """Attaches the official apps and community links as the first comment on the post."""
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}/comments"
   payload = {
       "message": build_links_comment(),
@@ -230,32 +259,10 @@ def post_links_comment(post_id: str) -> None:
     print(f"  [WARN] Comment request error for {post_id}: {exc}")
 
 
-def post_to_facebook(movie: Dict[str, Any]) -> bool:
-  """Publishes a movie poster and overview directly to the Facebook Page."""
+def post_to_facebook_direct(movie: Dict[str, Any]) -> bool:
   title = movie["title"]
-  overview = movie["overview"]
-  tagline = movie["tagline"]
-  release_date = movie["release_date"]
-  vote_average = movie["vote_average"]
-  vote_count = movie["vote_count"]
-  runtime = movie["runtime"]
-  genres = movie["genres"]
   poster_url = movie["poster_url"]
-
-  runtime_str = f"{runtime} mins" if runtime else "Feature Film"
-  tagline_str = f'"{tagline}"\n\n' if tagline else ""
-
-  caption = (
-      f"🎬 {title}\n"
-      f"{tagline_str}"
-      f"📅 Release: {release_date} | ⭐ Rating: {vote_average}/10 ({vote_count} votes)\n"
-      f"⏱️ Runtime: {runtime_str} | 🎭 Genres: {genres}\n\n"
-      f"📖 𝗦𝗧𝗢𝗥𝗬 𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪:\n{overview}\n\n"
-      "🍿 Stream thousands of movies in full HD on FILM BOX!\n"
-      "👇 Official app install links & community channels are in the first"
-      " comment!\n\n"
-      "#FilmBox #Movies #TrendingMovies #Cinema #MovieNight"
-  )
+  caption = build_caption(movie, include_comment_note=True)
 
   if poster_url:
     endpoint = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{FB_PAGE_ID}/photos"
@@ -277,19 +284,94 @@ def post_to_facebook(movie: Dict[str, Any]) -> bool:
   try:
     response = requests.post(endpoint, data=payload, timeout=REQUEST_TIMEOUT)
     data = response.json()
-
     if response.ok:
       target_post_id = data.get("post_id") or data.get("id")
-      print(f"[SUCCESS] Published '{title}' (Post ID: {target_post_id})")
+      print(f"[FB-DIRECT OK] Published '{title}' (Post ID: {target_post_id})")
       if target_post_id:
         time.sleep(2)
         post_links_comment(target_post_id)
       return True
-
-    print(f"[ERROR] Facebook API rejected '{title}': {data}")
+    print(f"[FB-DIRECT ERR] Rejected '{title}': {data}")
     return False
   except requests.RequestException as exc:
-    print(f"[ERROR] Network error posting '{title}': {exc}")
+    print(f"[FB-DIRECT ERR] Network error for '{title}': {exc}")
+    return False
+
+
+def post_to_buffer_facebook(
+    movie: Dict[str, Any], channel_id: str, scheduled_for: datetime
+) -> bool:
+  if not BUFFER_API_KEY or not channel_id:
+    return False
+
+  due_at_iso = scheduled_for.astimezone(timezone.utc).strftime(
+      "%Y-%m-%dT%H:%M:%SZ"
+  )
+  text = build_caption(movie, include_comment_note=True)
+  mutation = """
+    mutation CreateMoviePost($input: CreatePostInput!) {
+      createPost(input: $input) {
+        ... on PostActionSuccess {
+          post {
+            id
+            status
+            dueAt
+          }
+        }
+        ... on MutationError {
+          message
+        }
+      }
+    }
+    """
+  variables: Dict[str, Any] = {
+      "input": {
+          "text": text,
+          "channelId": channel_id,
+          "schedulingType": "automatic",
+          "mode": "schedule",
+          "dueAt": due_at_iso,
+      }
+  }
+  if movie.get("poster_url"):
+    variables["input"]["assets"] = {"images": [{"url": movie["poster_url"]}]}
+
+  headers = {
+      "Authorization": f"Bearer {BUFFER_API_KEY}",
+      "Content-Type": "application/json",
+  }
+
+  try:
+    response = requests.post(
+        BUFFER_GRAPHQL_URL,
+        headers=headers,
+        json={"query": mutation, "variables": variables},
+        timeout=REQUEST_TIMEOUT,
+    )
+    body = response.json()
+    if body.get("errors"):
+      print(
+          f"[BUFFER-FB ERR] GraphQL errors for '{movie['title']}':"
+          f" {body['errors']}"
+      )
+      return False
+
+    result = (body.get("data") or {}).get("createPost") or {}
+    if "post" in result and result["post"]:
+      post_obj = result["post"]
+      print(
+          f"[BUFFER-FB OK] Scheduled '{movie['title']}' at {due_at_iso}"
+          f" (ID: {post_obj.get('id')}, dueAt: {post_obj.get('dueAt')})"
+      )
+      return True
+
+    print(
+        f"[BUFFER-FB ERR] Failed '{movie['title']}':"
+        f" {result.get('message', body)}"
+    )
+    return False
+  except requests.RequestException as exc:
+    print(f"[BUFFER-FB ERR] Network error for '{movie['title']}': {exc}")
     return False
 
 
@@ -302,39 +384,61 @@ def main() -> None:
     sys.exit(1)
 
   posted_ids = load_history()
-  selected_ids: Set[int] = set(posted_ids)
-  selected_movies: List[Dict[str, Any]] = []
+  pool_ids: Set[int] = set(posted_ids)
+  movie_pool: List[Dict[str, Any]] = []
 
-  while len(selected_movies) < MAX_POSTS_PER_RUN:
+  while len(movie_pool) < TOTAL_NEEDED:
     added_this_round = 0
     for genre_name, genre_id in GENRES.items():
-      if len(selected_movies) >= MAX_POSTS_PER_RUN:
+      if len(movie_pool) >= TOTAL_NEEDED:
         break
-      movie = fetch_category_movie(genre_name, genre_id, selected_ids)
+      movie = fetch_category_movie(genre_name, genre_id, pool_ids)
       if movie:
-        selected_movies.append(movie)
-        selected_ids.add(movie["id"])
+        movie_pool.append(movie)
+        pool_ids.add(movie["id"])
         added_this_round += 1
-
     if added_this_round == 0:
       break
 
+  direct_fb_movies = movie_pool[:DIRECT_FB_COUNT]
+  buffer_fb_movies = movie_pool[
+      DIRECT_FB_COUNT : DIRECT_FB_COUNT + BUFFER_FB_COUNT
+  ]
+
   print(
-      f"[INFO] Selected {len(selected_movies)} unique movies for batch"
-      " publishing."
+      f"[INFO] Selected {len(movie_pool)} total unique movies: "
+      f"{len(direct_fb_movies)} Direct FB, "
+      f"{len(buffer_fb_movies)} Buffer FB."
   )
 
-  published_count = 0
-  for movie in selected_movies:
-    if post_to_facebook(movie):
+  fb_direct_ok = 0
+  for movie in direct_fb_movies:
+    if post_to_facebook_direct(movie):
       posted_ids.add(movie["id"])
-      published_count += 1
+      fb_direct_ok += 1
     time.sleep(POST_DELAY_SECONDS)
+
+  buf_fb_ok = 0
+  if BUFFER_API_KEY and BUFFER_FB_CHANNEL_ID and BUFFER_FB_COUNT > 0:
+    base_time = datetime.now(timezone.utc) + timedelta(
+        hours=BUFFER_START_DELAY_HOURS
+    )
+    for idx, movie in enumerate(buffer_fb_movies):
+      slot_time = base_time + timedelta(hours=idx * BUFFER_INTERVAL_HOURS)
+      if post_to_buffer_facebook(movie, BUFFER_FB_CHANNEL_ID, slot_time):
+        posted_ids.add(movie["id"])
+        buf_fb_ok += 1
+      time.sleep(POST_DELAY_SECONDS)
+  else:
+    print(
+        "[INFO] Buffer Facebook batch skipped (missing BUFFER_API_KEY or"
+        " BUFFER_FB_CHANNEL_ID)."
+    )
 
   save_history(posted_ids)
   print(
-      f"[DONE] Batch complete: {published_count}/{len(selected_movies)} posts"
-      " published."
+      f"[DONE] Direct FB: {fb_direct_ok}/{len(direct_fb_movies)} | "
+      f"Buffer FB: {buf_fb_ok}/{len(buffer_fb_movies)}"
   )
 
 
