@@ -339,7 +339,6 @@ def post_to_buffer_facebook(
           "schedulingType": "automatic",
           "mode": "customScheduled",
           "dueAt": due_at_iso,
-          "facebook": {"type": "post"},
       }
   }
   if movie.get("poster_url"):
