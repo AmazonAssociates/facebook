@@ -26,7 +26,7 @@ GRAPH_API_VERSION = "v22.0"
 BUFFER_GRAPHQL_URL = "https://api.buffer.com"
 HISTORY_FILE = "posted_movies.json"
 
-DIRECT_FB_COUNT = 10
+DIRECT_FB_COUNT = 50
 BUFFER_FB_COUNT = 10
 TOTAL_NEEDED = DIRECT_FB_COUNT + BUFFER_FB_COUNT
 
@@ -34,7 +34,7 @@ BUFFER_START_DELAY_HOURS = 1
 BUFFER_INTERVAL_HOURS = 1
 
 REQUEST_TIMEOUT = 30
-POST_DELAY_SECONDS = 3
+POST_DELAY_SECONDS = 8
 
 # Official App Links & Platforms
 FILM_BOX_LINK = "https://drive.google.com/file/d/1eNO6ClWqPI0ePXBOdURvJ8j4WHaPb9TN/view?usp=sharing"
@@ -267,7 +267,8 @@ def post_links_comment(post_id: str) -> None:
     print(f"  [WARN] Comment request error for {post_id}: {exc}")
 
 
-def post_to_facebook_direct(movie: Dict[str, Any]) -> bool:
+def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
+  """Returns 'ok', 'rate_limited', or 'error'."""
   title = movie["title"]
   poster_url = movie["poster_url"]
   caption = build_caption(movie, include_comment_note=True)
@@ -298,12 +299,16 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> bool:
       if target_post_id:
         time.sleep(2)
         post_links_comment(target_post_id)
-      return True
+      return "ok"
+
+    err_code = (data.get("error") or {}).get("code")
     print(f"[FB-DIRECT ERR] Rejected '{title}': {data}")
-    return False
+    if err_code in (4, 32, 368, 80001):
+      return "rate_limited"
+    return "error"
   except requests.RequestException as exc:
     print(f"[FB-DIRECT ERR] Network error for '{title}': {exc}")
-    return False
+    return "error"
 
 
 def post_to_buffer_facebook(
@@ -426,9 +431,16 @@ def main() -> None:
 
   fb_direct_ok = 0
   for movie in direct_fb_movies:
-    if post_to_facebook_direct(movie):
+    status = post_to_facebook_direct(movie)
+    if status == "ok":
       posted_ids.add(movie["id"])
       fb_direct_ok += 1
+    elif status == "rate_limited":
+      print(
+          "[WARN] Meta rate/policy limit reached; stopping Direct FB batch"
+          " early to protect the Page."
+      )
+      break
     time.sleep(POST_DELAY_SECONDS)
 
   buf_fb_ok = 0
