@@ -86,10 +86,10 @@ def fetch_movie_details(movie_id: int) -> Dict[str, Any]:
 
 
 def fetch_category_movie(
-    genre_name: str, genre_id: int, posted_ids: Set[int]
+    genre_name: str, genre_id: int, excluded_ids: Set[int]
 ) -> Optional[Dict[str, Any]]:
-  """Finds the top unposted popular movie for a given TMDB genre."""
-  for page in range(1, 6):
+  """Finds the top unposted popular movie for a given TMDB genre across up to 50 pages."""
+  for page in range(1, 51):
     url = "https://api.themoviedb.org/3/discover/movie"
     params = {
         "api_key": TMDB_API_KEY,
@@ -103,9 +103,12 @@ def fetch_category_movie(
         continue
 
       results = response.json().get("results", [])
+      if not results:
+        break
+
       for movie in results:
         movie_id = movie.get("id")
-        if not movie_id or movie_id in posted_ids:
+        if not movie_id or movie_id in excluded_ids:
           continue
 
         details = fetch_movie_details(movie_id)
@@ -299,15 +302,22 @@ def main() -> None:
     sys.exit(1)
 
   posted_ids = load_history()
+  selected_ids: Set[int] = set(posted_ids)
   selected_movies: List[Dict[str, Any]] = []
 
-  for genre_name, genre_id in GENRES.items():
-    movie = fetch_category_movie(genre_name, genre_id, posted_ids)
-    if movie:
-      selected_movies.append(movie)
-      posted_ids.add(movie["id"])
+  while len(selected_movies) < MAX_POSTS_PER_RUN:
+    added_this_round = 0
+    for genre_name, genre_id in GENRES.items():
       if len(selected_movies) >= MAX_POSTS_PER_RUN:
         break
+      movie = fetch_category_movie(genre_name, genre_id, selected_ids)
+      if movie:
+        selected_movies.append(movie)
+        selected_ids.add(movie["id"])
+        added_this_round += 1
+
+    if added_this_round == 0:
+      break
 
   print(
       f"[INFO] Selected {len(selected_movies)} unique movies for batch"
@@ -317,6 +327,7 @@ def main() -> None:
   published_count = 0
   for movie in selected_movies:
     if post_to_facebook(movie):
+      posted_ids.add(movie["id"])
       published_count += 1
     time.sleep(POST_DELAY_SECONDS)
 
