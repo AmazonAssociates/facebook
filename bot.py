@@ -12,7 +12,15 @@ FB_PAGE_ID = os.getenv("FB_PAGE_ID", "1392307687299232")
 FB_PAGE_ACCESS_TOKEN = os.getenv("FB_PAGE_ACCESS_TOKEN")
 
 BUFFER_API_KEY = os.getenv("BUFFER_API_KEY")
-BUFFER_FB_CHANNEL_ID = os.getenv("BUFFER_FB_CHANNEL_ID")
+RAW_BUFFER_CHANNEL_IDS = os.getenv("BUFFER_CHANNEL_IDS", "")
+_parsed_channels = [
+    c.strip().strip('"').strip("'")
+    for c in RAW_BUFFER_CHANNEL_IDS.replace("\n", ",").split(",")
+    if c.strip()
+]
+BUFFER_FB_CHANNEL_ID = os.getenv("BUFFER_FB_CHANNEL_ID") or (
+    _parsed_channels[0] if _parsed_channels else ""
+)
 
 GRAPH_API_VERSION = "v22.0"
 BUFFER_GRAPHQL_URL = "https://api.buffer.com"
@@ -432,7 +440,7 @@ def main() -> None:
   else:
     print(
         "[INFO] Buffer Facebook batch skipped (missing BUFFER_API_KEY or"
-        " BUFFER_FB_CHANNEL_ID)."
+        " BUFFER_CHANNEL_IDS)."
     )
 
   save_history(posted_ids)
