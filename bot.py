@@ -339,10 +339,15 @@ def post_to_buffer_facebook(
           "schedulingType": "automatic",
           "mode": "customScheduled",
           "dueAt": due_at_iso,
+          "metadata": {
+              "facebook": {
+                  "type": "post",
+              }
+          },
       }
   }
   if movie.get("poster_url"):
-    variables["input"]["assets"] = {"image": {"url": movie["poster_url"]}}
+    variables["input"]["assets"] = [{"image": {"url": movie["poster_url"]}}]
 
   headers = {
       "Authorization": f"Bearer {BUFFER_API_KEY}",
