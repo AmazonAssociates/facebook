@@ -42,7 +42,7 @@ SHELF_SORT_LINK = "https://drive.google.com/file/d/1nM02IkAQLLxzpiWlxg-qqOFhQrFs
 MEGA_MART_SORT_LINK = "https://drive.google.com/file/d/1kGV2DVJi9TqSXQ6TaficLgYUXZGTUh1i/view?usp=drive_link"
 WORLD_SCRIPTURES_LINK = "https://drive.google.com/file/d/1inBpnvbO881w94TNaZvKNwCCuVQseMu_/view?usp=drive_link"
 WOODSLIDE_LINK = "https://drive.google.com/file/d/1hAD42WUxKGa-JFKp7xVw95GiL3m5oNDw/view?usp=sharing"
-ADVAULT_LINK = "https://drive.google.com/file/d/1qoeEPn959aHk3UXsUWQQteNv5WR2kU4K/view?usp=sharing"
+WATCH_EARN_LINK = "https://drive.google.com/file/d/1n1WEie2E5qVi9KOdcI-KBUq44JuS2IIs/view?usp=sharing"
 
 WHATSAPP_LINK = (
     "https://chat.whatsapp.com/L02vNHjowvW83MLbJVqIwC?s=cl&p=a&mlu=4&ilr=4"
@@ -236,11 +236,11 @@ def build_links_comment() -> str:
       " Letters, Emoji, and Picture tiles (Sunset, Galaxy, Aurora), Undo, Hint,"
       " and best-move tracking.\n"
       f"🚀 Install: {WOODSLIDE_LINK}\n\n"
-      "💰 𝗔𝗗𝗩𝗔𝗨𝗟𝗧 - 𝗪𝗔𝗧𝗖𝗛 & 𝗘𝗔𝗥𝗡:\n"
+      "💰 𝗪𝗔𝗧𝗖𝗛 & 𝗘𝗔𝗥𝗡:\n"
       "✨ Create your account, select your country with full international"
       " phone support, watch ads to earn rewards, track your balance and"
       " history, and request withdrawals from a vibrant dashboard.\n"
-      f"🚀 Install: {ADVAULT_LINK}\n\n"
+      f"🚀 Install: {WATCH_EARN_LINK}\n\n"
       f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n🔗 {BLOGGER_LINK}\n\n"
       f"📘 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗣𝗔𝗚𝗘:\n🔗 {FB_PAGE_LINK}\n\n"
       f"👥 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗚𝗥𝗢𝗨𝗣:\n🔗 {FB_GROUP_LINK}\n\n"
