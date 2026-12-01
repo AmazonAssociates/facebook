@@ -320,7 +320,8 @@ def post_to_buffer_facebook(
   due_at_iso = scheduled_for.astimezone(timezone.utc).strftime(
       "%Y-%m-%dT%H:%M:%SZ"
   )
-  text = build_caption(movie, include_comment_note=True)
+  base_caption = build_caption(movie, include_comment_note=False)
+  text = f"{base_caption}\n\n{build_links_comment()}"
   mutation = """
     mutation CreateMoviePost($input: CreatePostInput!) {
       createPost(input: $input) {
