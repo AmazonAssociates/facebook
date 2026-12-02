@@ -11,7 +11,6 @@ permissions:
 jobs:
   post-movies:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -24,9 +23,7 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests playwright
-          python -m playwright install --with-deps chromium
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install requests
 
       - name: Run Python Bot
         env:
@@ -35,7 +32,6 @@ jobs:
           FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           BUFFER_CHANNEL_IDS: ${{ secrets.BUFFER_CHANNEL_IDS }}
-          HEADLESS_BROWSER: "true"
         run: |
           python bot.py
 
@@ -43,5 +39,5 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add posted_movies.json posted_houses.json 2>/dev/null || git add posted_movies.json
-          git diff --quiet && git diff --cached --quiet || (git commit -m "Update posted history [skip ci]" && git push)
+          git add posted_movies.json
+          git diff --quiet && git diff --cached --quiet || (git commit -m "Update posted movies history [skip ci]" && git push)
