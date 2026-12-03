@@ -1,8 +1,8 @@
-name: Daily Category Movie Poster
+name: Category Movie Poster
 
 on:
   schedule:
-    - cron: '0 8 * * *' # Runs automatically once every day at 8:00 AM UTC
+    - cron: '0 */2 * * *' # Runs automatically every 2 hours at minute 0 (UTC)
   workflow_dispatch: # Allows manual trigger from Actions tab
 
 permissions:
@@ -11,6 +11,7 @@ permissions:
 jobs:
   post-movies:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
