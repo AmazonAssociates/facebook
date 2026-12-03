@@ -3,7 +3,7 @@ import json
 import os
 import sys
 import time
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 import requests
 
 # Configuration & Credentials
@@ -28,7 +28,6 @@ HISTORY_FILE = "posted_movies.json"
 
 DIRECT_FB_COUNT = 135
 BUFFER_FB_COUNT = 10
-TOTAL_NEEDED = DIRECT_FB_COUNT + BUFFER_FB_COUNT
 
 BUFFER_START_DELAY_HOURS = 1
 BUFFER_INTERVAL_HOURS = 1
@@ -72,20 +71,33 @@ GENRES: Dict[str, int] = {
 }
 
 
-def load_history() -> Set[int]:
+def load_history() -> Tuple[Set[int], str]:
+  """Returns (posted_movie_ids, buffer_last_run_date_utc)."""
   if not os.path.exists(HISTORY_FILE):
-    return set()
+    return set(), ""
   try:
     with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-      return set(json.load(f))
+      data = json.load(f)
+      # Backward-compatible with existing list format
+      if isinstance(data, list):
+        return set(data), ""
+      if isinstance(data, dict):
+        posted_ids = set(data.get("posted_ids", []))
+        last_buf_date = str(data.get("buffer_last_run_date", ""))
+        return posted_ids, last_buf_date
+      return set(), ""
   except (json.JSONDecodeError, OSError) as exc:
     print(f"[WARN] Could not read {HISTORY_FILE}, starting fresh: {exc}")
-    return set()
+    return set(), ""
 
 
-def save_history(posted_ids: Set[int]) -> None:
+def save_history(posted_ids: Set[int], buffer_last_run_date: str) -> None:
+  payload = {
+      "buffer_last_run_date": buffer_last_run_date,
+      "posted_ids": sorted(posted_ids),
+  }
   with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-    json.dump(sorted(posted_ids), f, indent=2)
+    json.dump(payload, f, indent=2)
 
 
 def fetch_movie_details(movie_id: int) -> Dict[str, Any]:
@@ -402,14 +414,25 @@ def main() -> None:
     )
     sys.exit(1)
 
-  posted_ids = load_history()
+  posted_ids, last_buffer_date = load_history()
+  today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+  # Only schedule Buffer once per UTC day
+  run_buffer_today = (
+      bool(BUFFER_API_KEY and BUFFER_FB_CHANNEL_ID)
+      and BUFFER_FB_COUNT > 0
+      and last_buffer_date != today_utc
+  )
+  buffer_target_count = BUFFER_FB_COUNT if run_buffer_today else 0
+  total_needed = DIRECT_FB_COUNT + buffer_target_count
+
   pool_ids: Set[int] = set(posted_ids)
   movie_pool: List[Dict[str, Any]] = []
 
-  while len(movie_pool) < TOTAL_NEEDED:
+  while len(movie_pool) < total_needed:
     added_this_round = 0
     for genre_name, genre_id in GENRES.items():
-      if len(movie_pool) >= TOTAL_NEEDED:
+      if len(movie_pool) >= total_needed:
         break
       movie = fetch_category_movie(genre_name, genre_id, pool_ids)
       if movie:
@@ -421,13 +444,14 @@ def main() -> None:
 
   direct_fb_movies = movie_pool[:DIRECT_FB_COUNT]
   buffer_fb_movies = movie_pool[
-      DIRECT_FB_COUNT : DIRECT_FB_COUNT + BUFFER_FB_COUNT
+      DIRECT_FB_COUNT : DIRECT_FB_COUNT + buffer_target_count
   ]
 
   print(
       f"[INFO] Selected {len(movie_pool)} total unique movies: "
       f"{len(direct_fb_movies)} Direct FB, "
-      f"{len(buffer_fb_movies)} Buffer FB."
+      f"{len(buffer_fb_movies)} Buffer FB "
+      f"(Buffer last run: {last_buffer_date or 'never'}, today: {today_utc})."
   )
 
   fb_direct_ok = 0
@@ -445,7 +469,7 @@ def main() -> None:
     time.sleep(POST_DELAY_SECONDS)
 
   buf_fb_ok = 0
-  if BUFFER_API_KEY and BUFFER_FB_CHANNEL_ID and BUFFER_FB_COUNT > 0:
+  if run_buffer_today:
     base_time = datetime.now(timezone.utc) + timedelta(
         hours=BUFFER_START_DELAY_HOURS
     )
@@ -455,13 +479,22 @@ def main() -> None:
         posted_ids.add(movie["id"])
         buf_fb_ok += 1
       time.sleep(POST_DELAY_SECONDS)
-  else:
-    print(
-        "[INFO] Buffer Facebook batch skipped (missing BUFFER_API_KEY or"
-        " BUFFER_CHANNEL_IDS)."
-    )
 
-  save_history(posted_ids)
+    if buf_fb_ok > 0:
+      last_buffer_date = today_utc
+  else:
+    if last_buffer_date == today_utc:
+      print(
+          f"[INFO] Buffer Facebook batch skipped (already scheduled today"
+          f" on {today_utc})."
+      )
+    else:
+      print(
+          "[INFO] Buffer Facebook batch skipped (missing BUFFER_API_KEY or"
+          " BUFFER_CHANNEL_IDS)."
+      )
+
+  save_history(posted_ids, last_buffer_date)
   print(
       f"[DONE] Direct FB: {fb_direct_ok}/{len(direct_fb_movies)} | "
       f"Buffer FB: {buf_fb_ok}/{len(buffer_fb_movies)}"
