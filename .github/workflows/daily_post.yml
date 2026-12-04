@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -26,7 +28,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install requests
 
-      - name: Run Python Bot
+      - name: Run Python Bot (With Retry Loop)
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
@@ -34,7 +36,19 @@ jobs:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           BUFFER_CHANNEL_IDS: ${{ secrets.BUFFER_CHANNEL_IDS }}
         run: |
-          python bot.py
+          MAX_ATTEMPTS=5
+          SLEEP_SECONDS=120
+          attempt=1
+
+          until python bot.py; do
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "[-] bot.py failed after $MAX_ATTEMPTS attempts."
+              exit 1
+            fi
+            echo "[!] Attempt $attempt failed. Retrying in ${SLEEP_SECONDS}s..."
+            attempt=$((attempt + 1))
+            sleep "$SLEEP_SECONDS"
+          done
 
       - name: Commit and Push Updated History
         run: |
@@ -43,6 +57,6 @@ jobs:
           git add posted_movies.json
           if ! git diff --quiet || ! git diff --cached --quiet; then
             git commit -m "Update posted movies history [skip ci]"
-            git pull --rebase origin main || git pull --rebase origin master
+            git pull --rebase --autostash origin "$(git rev-parse --abbrev-ref HEAD)"
             git push
           fi
