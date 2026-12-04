@@ -28,7 +28,7 @@ HISTORY_FILE = "posted_movies.json"
 
 # Direct FB runs every 2 hours (12 runs/day * 12 posts = 144 posts/day)
 # Buffer runs ONCE per UTC day (10 posts/day) -> ~154 total posts/day
-DIRECT_FB_COUNT = 12
+DIRECT_FB_COUNT = 135
 BUFFER_FB_COUNT = 10
 
 BUFFER_START_DELAY_HOURS = 1
