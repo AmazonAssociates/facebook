@@ -26,14 +26,20 @@ GRAPH_API_VERSION = "v22.0"
 BUFFER_GRAPHQL_URL = "https://api.buffer.com"
 HISTORY_FILE = "posted_movies.json"
 
-DIRECT_FB_COUNT = 135
+# Direct FB runs every 2 hours (12 runs/day * 12 posts = 144 posts/day)
+# Buffer runs ONCE per UTC day (10 posts/day) -> ~154 total posts/day
+DIRECT_FB_COUNT = 12
 BUFFER_FB_COUNT = 10
 
 BUFFER_START_DELAY_HOURS = 1
 BUFFER_INTERVAL_HOURS = 1
 
 REQUEST_TIMEOUT = 30
-POST_DELAY_SECONDS = 4
+POST_DELAY_SECONDS = 8
+MAX_ITEM_RETRIES = 5
+RETRY_BACKOFF_SECONDS = 45
+MAX_RUN_ATTEMPTS = 6
+RUN_RETRY_WAIT_SECONDS = 180
 
 # Official App Links & Platforms
 FILM_BOX_LINK = "https://drive.google.com/file/d/1eNO6ClWqPI0ePXBOdURvJ8j4WHaPb9TN/view?usp=sharing"
@@ -71,29 +77,40 @@ GENRES: Dict[str, int] = {
 }
 
 
-def load_history() -> Tuple[Set[int], str]:
-  """Returns (posted_movie_ids, buffer_last_run_date_utc)."""
+def load_history() -> Tuple[Set[int], str, Dict[str, int]]:
+  """Returns (posted_movie_ids, buffer_last_run_date_utc, genre_page_cursors)."""
   if not os.path.exists(HISTORY_FILE):
-    return set(), ""
+    return set(), "", {}
   try:
     with open(HISTORY_FILE, "r", encoding="utf-8") as f:
       data = json.load(f)
-      # Backward-compatible with existing list format
       if isinstance(data, list):
-        return set(data), ""
+        return set(data), "", {}
       if isinstance(data, dict):
         posted_ids = set(data.get("posted_ids", []))
         last_buf_date = str(data.get("buffer_last_run_date", ""))
-        return posted_ids, last_buf_date
-      return set(), ""
+        raw_pages = data.get("genre_pages", {})
+        genre_pages = (
+            {str(k): int(v) for k, v in raw_pages.items()}
+            if isinstance(raw_pages, dict)
+            else {}
+        )
+        return posted_ids, last_buf_date, genre_pages
+      return set(), "", {}
   except (json.JSONDecodeError, OSError) as exc:
     print(f"[WARN] Could not read {HISTORY_FILE}, starting fresh: {exc}")
-    return set(), ""
+    return set(), "", {}
 
 
-def save_history(posted_ids: Set[int], buffer_last_run_date: str) -> None:
+def save_history(
+    posted_ids: Set[int],
+    buffer_last_run_date: str,
+    genre_pages: Dict[str, int],
+) -> None:
   payload = {
       "buffer_last_run_date": buffer_last_run_date,
+      "last_run_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+      "genre_pages": genre_pages,
       "posted_ids": sorted(posted_ids),
   }
   with open(HISTORY_FILE, "w", encoding="utf-8") as f:
@@ -102,21 +119,32 @@ def save_history(posted_ids: Set[int], buffer_last_run_date: str) -> None:
 
 def fetch_movie_details(movie_id: int) -> Dict[str, Any]:
   url = f"https://api.themoviedb.org/3/movie/{movie_id}"
-  try:
-    response = requests.get(
-        url, params={"api_key": TMDB_API_KEY}, timeout=REQUEST_TIMEOUT
-    )
-    if response.status_code == 200:
-      return response.json()
-  except requests.RequestException as exc:
-    print(f"[WARN] Failed fetching details for movie ID {movie_id}: {exc}")
+  for attempt in range(1, 4):
+    try:
+      response = requests.get(
+          url, params={"api_key": TMDB_API_KEY}, timeout=REQUEST_TIMEOUT
+      )
+      if response.status_code == 200:
+        return response.json()
+      if response.status_code == 429:
+        time.sleep(5 * attempt)
+    except requests.RequestException as exc:
+      print(
+          f"[WARN] Failed fetching details for movie ID {movie_id}"
+          f" (attempt {attempt}): {exc}"
+      )
+      time.sleep(2 * attempt)
   return {}
 
 
 def fetch_category_movie(
-    genre_name: str, genre_id: int, excluded_ids: Set[int]
+    genre_name: str,
+    genre_id: int,
+    excluded_ids: Set[int],
+    genre_pages: Dict[str, int],
 ) -> Optional[Dict[str, Any]]:
-  for page in range(1, 51):
+  start_page = max(1, genre_pages.get(genre_name, 1))
+  for page in range(start_page, 501):
     url = "https://api.themoviedb.org/3/discover/movie"
     params = {
         "api_key": TMDB_API_KEY,
@@ -126,11 +154,15 @@ def fetch_category_movie(
     }
     try:
       response = requests.get(url, params=params, timeout=REQUEST_TIMEOUT)
+      if response.status_code == 429:
+        time.sleep(10)
+        continue
       if response.status_code != 200:
         continue
 
       results = response.json().get("results", [])
       if not results:
+        genre_pages[genre_name] = 1
         break
 
       for movie in results:
@@ -138,6 +170,7 @@ def fetch_category_movie(
         if not movie_id or movie_id in excluded_ids:
           continue
 
+        genre_pages[genre_name] = page
         details = fetch_movie_details(movie_id)
         title = movie.get("title") or details.get("title", "Unknown Title")
         overview = (
@@ -183,8 +216,11 @@ def fetch_category_movie(
             "category": genre_name,
             "poster_url": poster_url,
         }
+
+      genre_pages[genre_name] = page + 1
     except requests.RequestException as exc:
       print(f"[WARN] TMDB discover error ({genre_name}, page {page}): {exc}")
+      time.sleep(3)
 
   return None
 
@@ -269,18 +305,26 @@ def post_links_comment(post_id: str) -> None:
       "message": build_links_comment(),
       "access_token": FB_PAGE_ACCESS_TOKEN,
   }
-  try:
-    response = requests.post(url, data=payload, timeout=REQUEST_TIMEOUT)
-    if response.ok:
-      print(f"  [OK] Links comment added to post {post_id}")
-    else:
-      print(f"  [WARN] Comment failed for {post_id}: {response.text}")
-  except requests.RequestException as exc:
-    print(f"  [WARN] Comment request error for {post_id}: {exc}")
+  for attempt in range(1, 4):
+    try:
+      response = requests.post(url, data=payload, timeout=REQUEST_TIMEOUT)
+      if response.ok:
+        print(f"  [OK] Links comment added to post {post_id}")
+        return
+      print(
+          f"  [WARN] Comment attempt {attempt} failed for {post_id}:"
+          f" {response.text}"
+      )
+    except requests.RequestException as exc:
+      print(
+          f"  [WARN] Comment request error attempt {attempt} for {post_id}:"
+          f" {exc}"
+      )
+    time.sleep(5 * attempt)
 
 
 def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
-  """Returns 'ok', 'rate_limited', or 'error'."""
+  """Retries transient errors/rate limits and returns 'ok', 'spam_blocked', or 'error'."""
   title = movie["title"]
   poster_url = movie["poster_url"]
   caption = build_caption(movie, include_comment_note=True)
@@ -302,25 +346,50 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
         "access_token": FB_PAGE_ACCESS_TOKEN,
     }
 
-  try:
-    response = requests.post(endpoint, data=payload, timeout=REQUEST_TIMEOUT)
-    data = response.json()
-    if response.ok:
-      target_post_id = data.get("post_id") or data.get("id")
-      print(f"[FB-DIRECT OK] Published '{title}' (Post ID: {target_post_id})")
-      if target_post_id:
-        time.sleep(2)
-        post_links_comment(target_post_id)
-      return "ok"
+  for attempt in range(1, MAX_ITEM_RETRIES + 1):
+    try:
+      response = requests.post(endpoint, data=payload, timeout=REQUEST_TIMEOUT)
+      data = response.json()
+      if response.ok:
+        target_post_id = data.get("post_id") or data.get("id")
+        print(f"[FB-DIRECT OK] Published '{title}' (Post ID: {target_post_id})")
+        if target_post_id:
+          time.sleep(2)
+          post_links_comment(target_post_id)
+        return "ok"
 
-    err_code = (data.get("error") or {}).get("code")
-    print(f"[FB-DIRECT ERR] Rejected '{title}': {data}")
-    if err_code in (4, 32, 368, 80001):
-      return "rate_limited"
-    return "error"
-  except requests.RequestException as exc:
-    print(f"[FB-DIRECT ERR] Network error for '{title}': {exc}")
-    return "error"
+      err_obj = data.get("error") or {}
+      err_code = err_obj.get("code")
+      print(
+          f"[FB-DIRECT ERR] Attempt {attempt}/{MAX_ITEM_RETRIES} rejected"
+          f" '{title}': {data}"
+      )
+
+      # 368 = temporary policy/spam block; pause longer before retrying
+      if err_code == 368:
+        if attempt < MAX_ITEM_RETRIES:
+          print("[WAIT] Meta 368 temporary block; waiting 120s to retry...")
+          time.sleep(120)
+          continue
+        return "spam_blocked"
+
+      # 190 = invalid/expired token (cannot recover by retrying)
+      if err_code == 190:
+        print("[FATAL] FB_PAGE_ACCESS_TOKEN is invalid or expired.")
+        sys.exit(1)
+
+    except requests.RequestException as exc:
+      print(
+          f"[FB-DIRECT ERR] Attempt {attempt}/{MAX_ITEM_RETRIES} network error"
+          f" for '{title}': {exc}"
+      )
+
+    if attempt < MAX_ITEM_RETRIES:
+      wait_s = RETRY_BACKOFF_SECONDS * attempt
+      print(f"[RETRY] Waiting {wait_s}s before retrying '{title}'...")
+      time.sleep(wait_s)
+
+  return "error"
 
 
 def post_to_buffer_facebook(
@@ -372,38 +441,48 @@ def post_to_buffer_facebook(
       "Content-Type": "application/json",
   }
 
-  try:
-    response = requests.post(
-        BUFFER_GRAPHQL_URL,
-        headers=headers,
-        json={"query": mutation, "variables": variables},
-        timeout=REQUEST_TIMEOUT,
-    )
-    body = response.json()
-    if body.get("errors"):
-      print(
-          f"[BUFFER-FB ERR] GraphQL errors for '{movie['title']}':"
-          f" {body['errors']}"
+  for attempt in range(1, MAX_ITEM_RETRIES + 1):
+    try:
+      response = requests.post(
+          BUFFER_GRAPHQL_URL,
+          headers=headers,
+          json={"query": mutation, "variables": variables},
+          timeout=REQUEST_TIMEOUT,
       )
-      return False
-
-    result = (body.get("data") or {}).get("createPost") or {}
-    if "post" in result and result["post"]:
-      post_obj = result["post"]
+      body = response.json()
+      if body.get("errors"):
+        print(
+            f"[BUFFER-FB ERR] Attempt {attempt}/{MAX_ITEM_RETRIES} GraphQL"
+            f" errors for '{movie['title']}': {body['errors']}"
+        )
+      else:
+        result = (body.get("data") or {}).get("createPost") or {}
+        if "post" in result and result["post"]:
+          post_obj = result["post"]
+          print(
+              f"[BUFFER-FB OK] Scheduled '{movie['title']}' at {due_at_iso}"
+              f" (ID: {post_obj.get('id')}, dueAt: {post_obj.get('dueAt')})"
+          )
+          return True
+        print(
+            f"[BUFFER-FB ERR] Attempt {attempt}/{MAX_ITEM_RETRIES} failed"
+            f" '{movie['title']}': {result.get('message', body)}"
+        )
+    except requests.RequestException as exc:
       print(
-          f"[BUFFER-FB OK] Scheduled '{movie['title']}' at {due_at_iso}"
-          f" (ID: {post_obj.get('id')}, dueAt: {post_obj.get('dueAt')})"
+          f"[BUFFER-FB ERR] Attempt {attempt}/{MAX_ITEM_RETRIES} network error"
+          f" for '{movie['title']}': {exc}"
       )
-      return True
 
-    print(
-        f"[BUFFER-FB ERR] Failed '{movie['title']}':"
-        f" {result.get('message', body)}"
-    )
-    return False
-  except requests.RequestException as exc:
-    print(f"[BUFFER-FB ERR] Network error for '{movie['title']}': {exc}")
-    return False
+    if attempt < MAX_ITEM_RETRIES:
+      wait_s = RETRY_BACKOFF_SECONDS * attempt
+      print(
+          f"[RETRY] Waiting {wait_s}s before retrying Buffer post"
+          f" '{movie['title']}'..."
+      )
+      time.sleep(wait_s)
+
+  return False
 
 
 def main() -> None:
@@ -414,79 +493,103 @@ def main() -> None:
     )
     sys.exit(1)
 
-  posted_ids, last_buffer_date = load_history()
+  posted_ids, last_buffer_date, genre_pages = load_history()
   today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-  # Only schedule Buffer once per UTC day
+  # Buffer runs ONCE per UTC day (10 posts); Direct FB runs on EVERY 2-hour trigger
   run_buffer_today = (
       bool(BUFFER_API_KEY and BUFFER_FB_CHANNEL_ID)
       and BUFFER_FB_COUNT > 0
       and last_buffer_date != today_utc
   )
   buffer_target_count = BUFFER_FB_COUNT if run_buffer_today else 0
-  total_needed = DIRECT_FB_COUNT + buffer_target_count
-
-  pool_ids: Set[int] = set(posted_ids)
-  movie_pool: List[Dict[str, Any]] = []
-
-  while len(movie_pool) < total_needed:
-    added_this_round = 0
-    for genre_name, genre_id in GENRES.items():
-      if len(movie_pool) >= total_needed:
-        break
-      movie = fetch_category_movie(genre_name, genre_id, pool_ids)
-      if movie:
-        movie_pool.append(movie)
-        pool_ids.add(movie["id"])
-        added_this_round += 1
-    if added_this_round == 0:
-      break
-
-  direct_fb_movies = movie_pool[:DIRECT_FB_COUNT]
-  buffer_fb_movies = movie_pool[
-      DIRECT_FB_COUNT : DIRECT_FB_COUNT + buffer_target_count
-  ]
-
-  print(
-      f"[INFO] Selected {len(movie_pool)} total unique movies: "
-      f"{len(direct_fb_movies)} Direct FB, "
-      f"{len(buffer_fb_movies)} Buffer FB "
-      f"(Buffer last run: {last_buffer_date or 'never'}, today: {today_utc})."
-  )
 
   fb_direct_ok = 0
-  for movie in direct_fb_movies:
-    status = post_to_facebook_direct(movie)
-    if status == "ok":
-      posted_ids.add(movie["id"])
-      fb_direct_ok += 1
-    elif status == "rate_limited":
-      print(
-          "[WARN] Meta rate/policy limit reached; stopping Direct FB batch"
-          " early to protect the Page."
-      )
-      break
-    time.sleep(POST_DELAY_SECONDS)
-
   buf_fb_ok = 0
-  if run_buffer_today:
-    base_time = datetime.now(timezone.utc) + timedelta(
-        hours=BUFFER_START_DELAY_HOURS
+
+  for run_attempt in range(1, MAX_RUN_ATTEMPTS + 1):
+    remaining_direct = max(0, DIRECT_FB_COUNT - fb_direct_ok)
+    remaining_buffer = max(0, buffer_target_count - buf_fb_ok)
+    total_needed = remaining_direct + remaining_buffer
+
+    if total_needed == 0:
+      break
+
+    print(
+        f"[RUN {run_attempt}/{MAX_RUN_ATTEMPTS}] Need {remaining_direct} Direct"
+        f" FB and {remaining_buffer} Buffer FB posts"
+        f" (Buffer last run: {last_buffer_date or 'never'}, today: {today_utc})."
     )
-    for idx, movie in enumerate(buffer_fb_movies):
-      slot_time = base_time + timedelta(hours=idx * BUFFER_INTERVAL_HOURS)
-      if post_to_buffer_facebook(movie, BUFFER_FB_CHANNEL_ID, slot_time):
+
+    pool_ids: Set[int] = set(posted_ids)
+    movie_pool: List[Dict[str, Any]] = []
+
+    while len(movie_pool) < total_needed:
+      added_this_round = 0
+      for genre_name, genre_id in GENRES.items():
+        if len(movie_pool) >= total_needed:
+          break
+        movie = fetch_category_movie(
+            genre_name, genre_id, pool_ids, genre_pages
+        )
+        if movie:
+          movie_pool.append(movie)
+          pool_ids.add(movie["id"])
+          added_this_round += 1
+      if added_this_round == 0:
+        break
+
+    direct_batch = movie_pool[:remaining_direct]
+    buffer_batch = movie_pool[
+        remaining_direct : remaining_direct + remaining_buffer
+    ]
+
+    for movie in direct_batch:
+      status = post_to_facebook_direct(movie)
+      if status == "ok":
         posted_ids.add(movie["id"])
-        buf_fb_ok += 1
+        fb_direct_ok += 1
+        save_history(posted_ids, last_buffer_date, genre_pages)
+      elif status == "spam_blocked":
+        print("[WARN] Meta spam block persisted; pausing this run attempt.")
+        break
       time.sleep(POST_DELAY_SECONDS)
 
-    if buf_fb_ok > 0:
-      last_buffer_date = today_utc
-  else:
+    if run_buffer_today and buffer_batch:
+      base_time = datetime.now(timezone.utc) + timedelta(
+          hours=BUFFER_START_DELAY_HOURS
+      )
+      for idx, movie in enumerate(buffer_batch):
+        slot_time = base_time + timedelta(
+            hours=(buf_fb_ok + idx) * BUFFER_INTERVAL_HOURS
+        )
+        if post_to_buffer_facebook(movie, BUFFER_FB_CHANNEL_ID, slot_time):
+          posted_ids.add(movie["id"])
+          buf_fb_ok += 1
+          if buf_fb_ok >= buffer_target_count:
+            last_buffer_date = today_utc
+          save_history(posted_ids, last_buffer_date, genre_pages)
+        time.sleep(POST_DELAY_SECONDS)
+
+      if buf_fb_ok > 0:
+        last_buffer_date = today_utc
+
+    if fb_direct_ok >= DIRECT_FB_COUNT and buf_fb_ok >= buffer_target_count:
+      break
+
+    if run_attempt < MAX_RUN_ATTEMPTS:
+      print(
+          f"[WAIT] Batch incomplete ({fb_direct_ok}/{DIRECT_FB_COUNT} Direct,"
+          f" {buf_fb_ok}/{buffer_target_count} Buffer). Waiting"
+          f" {RUN_RETRY_WAIT_SECONDS}s before next attempt..."
+      )
+      time.sleep(RUN_RETRY_WAIT_SECONDS)
+
+  if not run_buffer_today:
     if last_buffer_date == today_utc:
       print(
-          f"[INFO] Buffer Facebook batch skipped (already scheduled today"
-          f" on {today_utc})."
+          f"[INFO] Buffer Facebook batch skipped (already scheduled 10 posts"
+          f" today on {today_utc})."
       )
     else:
       print(
@@ -494,11 +597,15 @@ def main() -> None:
           " BUFFER_CHANNEL_IDS)."
       )
 
-  save_history(posted_ids, last_buffer_date)
+  save_history(posted_ids, last_buffer_date, genre_pages)
   print(
-      f"[DONE] Direct FB: {fb_direct_ok}/{len(direct_fb_movies)} | "
-      f"Buffer FB: {buf_fb_ok}/{len(buffer_fb_movies)}"
+      f"[DONE] Direct FB: {fb_direct_ok}/{DIRECT_FB_COUNT} | "
+      f"Buffer FB: {buf_fb_ok}/{buffer_target_count}"
   )
+
+  # Exit non-zero if nothing posted so GitHub Actions retry loop triggers
+  if fb_direct_ok == 0 and buf_fb_ok == 0:
+    sys.exit(1)
 
 
 if __name__ == "__main__":
