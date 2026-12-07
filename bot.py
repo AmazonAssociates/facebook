@@ -28,7 +28,7 @@ HISTORY_FILE = "posted_movies.json"
 
 # Direct FB runs every 2 hours (12 runs/day * 12 posts = 144 posts/day)
 # Buffer runs ONCE per UTC day (10 posts/day) -> ~154 total posts/day
-DIRECT_FB_COUNT = 135
+DIRECT_FB_COUNT = 500
 BUFFER_FB_COUNT = 10
 
 BUFFER_START_DELAY_HOURS = 1
@@ -42,6 +42,7 @@ MAX_RUN_ATTEMPTS = 6
 RUN_RETRY_WAIT_SECONDS = 180
 
 # Official App Links & Platforms
+FILM_BOX_TV_LINK = "https://drive.google.com/file/d/15YuI39ccXY4lznuBBGoi5NS_hPfBcvPQ/view?usp=sharing"
 FILM_BOX_LINK = "https://drive.google.com/file/d/1eNO6ClWqPI0ePXBOdURvJ8j4WHaPb9TN/view?usp=sharing"
 SHELF_SORT_LINK = "https://drive.google.com/file/d/1nM02IkAQLLxzpiWlxg-qqOFhQrFsbIrq/view?usp=sharing"
 MEGA_MART_SORT_LINK = "https://drive.google.com/file/d/1kGV2DVJi9TqSXQ6TaficLgYUXZGTUh1i/view?usp=drive_link"
@@ -251,6 +252,14 @@ def build_caption(
 
 def build_links_comment() -> str:
   return (
+      "📺 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗧𝗩 - 𝗟𝗜𝗩𝗘 𝗧𝗩, 𝗙𝗢𝗢𝗧𝗕𝗔𝗟𝗟 & 𝗪𝗢𝗥𝗟𝗗 𝗥𝗔𝗗𝗜𝗢:\n"
+      "🌍 Experience unlimited global entertainment in one powerful app!"
+      " Watch thousands of live international TV channels, catch every major"
+      " live football match and tournament in real time, and tune in to tens"
+      " of thousands of live radio stations from every corner of the world—all"
+      " with crystal-clear streaming, fast channel switching, and instant"
+      " access anytime, anywhere.\n"
+      f"🚀 Install: {FILM_BOX_TV_LINK}\n\n"
       "📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
       "🎬 Watch movies and series on the go with the official FILM BOX Android"
       " app—smooth streaming, quick browsing, and instant entertainment"
