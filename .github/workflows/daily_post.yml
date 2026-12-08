@@ -28,7 +28,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install requests
 
-      - name: Run Python Bot (With Retry Loop)
+      - name: Run Python Bot (45m Window with Retry Loop)
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
@@ -40,12 +40,27 @@ jobs:
           SLEEP_SECONDS=120
           attempt=1
 
-          until python bot.py; do
+          while true; do
+            set +e
+            timeout -k 10s 45m python bot.py
+            exit_code=$?
+            set -e
+
+            if [ "$exit_code" -eq 0 ]; then
+              break
+            fi
+
+            if [ "$exit_code" -eq 124 ]; then
+              echo "[INFO] Reached 45-minute window; wrapping up to save history."
+              break
+            fi
+
             if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
-              echo "[-] bot.py failed after $MAX_ATTEMPTS attempts."
+              echo "[-] bot.py failed after $MAX_ATTEMPTS attempts (exit code $exit_code)."
               exit 1
             fi
-            echo "[!] Attempt $attempt failed. Retrying in ${SLEEP_SECONDS}s..."
+
+            echo "[!] Attempt $attempt failed (exit code $exit_code). Retrying in ${SLEEP_SECONDS}s..."
             attempt=$((attempt + 1))
             sleep "$SLEEP_SECONDS"
           done
