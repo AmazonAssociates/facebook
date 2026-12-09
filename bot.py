@@ -250,29 +250,6 @@ def build_caption(
   )
 
 
-def build_film_box_tv_comment() -> str:
-  return (
-      "📺 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗧𝗩 - 𝗟𝗜𝗩𝗘 𝗧𝗩, 𝗙𝗢𝗢𝗧𝗕𝗔𝗟𝗟 & 𝗪𝗢𝗥𝗟𝗗 𝗥𝗔𝗗𝗜𝗢:\n"
-      "🌍 Experience unlimited global entertainment in one powerful app!"
-      " Watch thousands of live international TV channels, catch every major"
-      " live football match and tournament in real time, and tune in to tens"
-      " of thousands of live radio stations from every corner of the world—all"
-      " with crystal-clear streaming, fast channel switching, and instant"
-      " access anytime, anywhere.\n"
-      f"🚀 Install: {FILM_BOX_TV_LINK}"
-  )
-
-
-def build_film_box_comment() -> str:
-  return (
-      "📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
-      "🎬 Watch movies and series on the go with the official FILM BOX Android"
-      " app—smooth streaming, quick browsing, and instant entertainment"
-      " anytime.\n"
-      f"🚀 Install: {FILM_BOX_LINK}"
-  )
-
-
 def build_other_links_comment() -> str:
   return (
       "🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
@@ -318,6 +295,29 @@ def build_other_links_comment() -> str:
   )
 
 
+def build_film_box_comment() -> str:
+  return (
+      "📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
+      "🎬 Watch movies and series on the go with the official FILM BOX Android"
+      " app—smooth streaming, quick browsing, and instant entertainment"
+      " anytime.\n"
+      f"🚀 Install: {FILM_BOX_LINK}"
+  )
+
+
+def build_film_box_tv_comment() -> str:
+  return (
+      "📺 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗧𝗩 - 𝗟𝗜𝗩𝗘 𝗧𝗩, 𝗙𝗢𝗢𝗧𝗕𝗔𝗟𝗟 & 𝗪𝗢𝗥𝗟𝗗 𝗥𝗔𝗗𝗜𝗢:\n"
+      "🌍 Experience unlimited global entertainment in one powerful app!"
+      " Watch thousands of live international TV channels, catch every major"
+      " live football match and tournament in real time, and tune in to tens"
+      " of thousands of live radio stations from every corner of the world—all"
+      " with crystal-clear streaming, fast channel switching, and instant"
+      " access anytime, anywhere.\n"
+      f"🚀 Install: {FILM_BOX_TV_LINK}"
+  )
+
+
 def post_single_comment(post_id: str, message: str, label: str) -> bool:
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}/comments"
   payload = {
@@ -345,9 +345,9 @@ def post_single_comment(post_id: str, message: str, label: str) -> bool:
 
 def post_links_comments(post_id: str) -> None:
   comments = [
-      ("Comment 1 (Film Box TV)", build_film_box_tv_comment()),
+      ("Comment 1 (Other Apps & Links)", build_other_links_comment()),
       ("Comment 2 (Film Box)", build_film_box_comment()),
-      ("Comment 3 (Other Apps & Links)", build_other_links_comment()),
+      ("Comment 3 (Film Box TV)", build_film_box_tv_comment()),
   ]
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
@@ -435,9 +435,9 @@ def post_to_buffer_facebook(
   )
   base_caption = build_caption(movie, include_comment_note=False)
   all_links = "\n\n".join([
-      build_film_box_tv_comment(),
-      build_film_box_comment(),
       build_other_links_comment(),
+      build_film_box_comment(),
+      build_film_box_tv_comment(),
   ])
   text = f"{base_caption}\n\n{all_links}"
   mutation = """
