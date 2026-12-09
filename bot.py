@@ -232,8 +232,8 @@ def build_caption(
   runtime_str = f"{movie['runtime']} mins" if movie["runtime"] else "Feature Film"
   tagline_str = f'"{movie["tagline"]}"\n\n' if movie["tagline"] else ""
   comment_line = (
-      "👇 Official app install links & community channels are in the first"
-      " comment!\n\n"
+      "👇 Official app install links & community channels are in the comments"
+      " below!\n\n"
       if include_comment_note
       else ""
   )
@@ -250,7 +250,7 @@ def build_caption(
   )
 
 
-def build_links_comment() -> str:
+def build_film_box_tv_comment() -> str:
   return (
       "📺 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗧𝗩 - 𝗟𝗜𝗩𝗘 𝗧𝗩, 𝗙𝗢𝗢𝗧𝗕𝗔𝗟𝗟 & 𝗪𝗢𝗥𝗟𝗗 𝗥𝗔𝗗𝗜𝗢:\n"
       "🌍 Experience unlimited global entertainment in one powerful app!"
@@ -259,12 +259,22 @@ def build_links_comment() -> str:
       " of thousands of live radio stations from every corner of the world—all"
       " with crystal-clear streaming, fast channel switching, and instant"
       " access anytime, anywhere.\n"
-      f"🚀 Install: {FILM_BOX_TV_LINK}\n\n"
+      f"🚀 Install: {FILM_BOX_TV_LINK}"
+  )
+
+
+def build_film_box_comment() -> str:
+  return (
       "📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
       "🎬 Watch movies and series on the go with the official FILM BOX Android"
       " app—smooth streaming, quick browsing, and instant entertainment"
       " anytime.\n"
-      f"🚀 Install: {FILM_BOX_LINK}\n\n"
+      f"🚀 Install: {FILM_BOX_LINK}"
+  )
+
+
+def build_other_links_comment() -> str:
+  return (
       "🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
       "🧠 Challenge your tactical sorting skills in Shelf Sort, an addictive"
       " puzzle game featuring multiple difficulty modes, strategic shelf"
@@ -308,28 +318,41 @@ def build_links_comment() -> str:
   )
 
 
-def post_links_comment(post_id: str) -> None:
+def post_single_comment(post_id: str, message: str, label: str) -> bool:
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}/comments"
   payload = {
-      "message": build_links_comment(),
+      "message": message,
       "access_token": FB_PAGE_ACCESS_TOKEN,
   }
   for attempt in range(1, 4):
     try:
       response = requests.post(url, data=payload, timeout=REQUEST_TIMEOUT)
       if response.ok:
-        print(f"  [OK] Links comment added to post {post_id}")
-        return
+        print(f"  [OK] {label} comment added to post {post_id}")
+        return True
       print(
-          f"  [WARN] Comment attempt {attempt} failed for {post_id}:"
+          f"  [WARN] {label} comment attempt {attempt} failed for {post_id}:"
           f" {response.text}"
       )
     except requests.RequestException as exc:
       print(
-          f"  [WARN] Comment request error attempt {attempt} for {post_id}:"
-          f" {exc}"
+          f"  [WARN] {label} comment request error attempt {attempt} for"
+          f" {post_id}: {exc}"
       )
     time.sleep(5 * attempt)
+  return False
+
+
+def post_links_comments(post_id: str) -> None:
+  comments = [
+      ("Comment 1 (Film Box TV)", build_film_box_tv_comment()),
+      ("Comment 2 (Film Box)", build_film_box_comment()),
+      ("Comment 3 (Other Apps & Links)", build_other_links_comment()),
+  ]
+  for idx, (label, text) in enumerate(comments):
+    if idx > 0:
+      time.sleep(2)
+    post_single_comment(post_id, text, label)
 
 
 def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
@@ -364,7 +387,7 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
         print(f"[FB-DIRECT OK] Published '{title}' (Post ID: {target_post_id})")
         if target_post_id:
           time.sleep(2)
-          post_links_comment(target_post_id)
+          post_links_comments(target_post_id)
         return "ok"
 
       err_obj = data.get("error") or {}
@@ -411,7 +434,12 @@ def post_to_buffer_facebook(
       "%Y-%m-%dT%H:%M:%SZ"
   )
   base_caption = build_caption(movie, include_comment_note=False)
-  text = f"{base_caption}\n\n{build_links_comment()}"
+  all_links = "\n\n".join([
+      build_film_box_tv_comment(),
+      build_film_box_comment(),
+      build_other_links_comment(),
+  ])
+  text = f"{base_caption}\n\n{all_links}"
   mutation = """
     mutation CreateMoviePost($input: CreatePostInput!) {
       createPost(input: $input) {
