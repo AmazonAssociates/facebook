@@ -226,30 +226,6 @@ def fetch_category_movie(
   return None
 
 
-def build_caption(
-    movie: Dict[str, Any], include_comment_note: bool = True
-) -> str:
-  runtime_str = f"{movie['runtime']} mins" if movie["runtime"] else "Feature Film"
-  tagline_str = f'"{movie["tagline"]}"\n\n' if movie["tagline"] else ""
-  comment_line = (
-      "👇 Official app install links & community channels are in the comments"
-      " below!\n\n"
-      if include_comment_note
-      else ""
-  )
-  return (
-      f"🎬 {movie['title']}\n"
-      f"{tagline_str}"
-      f"📅 Release: {movie['release_date']} | ⭐ Rating:"
-      f" {movie['vote_average']}/10 ({movie['vote_count']} votes)\n"
-      f"⏱️ Runtime: {runtime_str} | 🎭 Genres: {movie['genres']}\n\n"
-      f"📖 𝗦𝗧𝗢𝗥𝗬 𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪:\n{movie['overview']}\n\n"
-      "🍿 Stream thousands of movies in full HD on FILM BOX!\n"
-      f"{comment_line}"
-      "#FilmBox #Movies #TrendingMovies #Cinema #MovieNight"
-  )
-
-
 def build_other_links_comment() -> str:
   return (
       "🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
@@ -318,7 +294,96 @@ def build_film_box_tv_comment() -> str:
   )
 
 
-def post_single_comment(post_id: str, message: str, label: str) -> bool:
+def build_all_links_block() -> str:
+  return "\n\n".join([
+      build_other_links_comment(),
+      build_film_box_comment(),
+      build_film_box_tv_comment(),
+  ])
+
+
+def build_caption(
+    movie: Dict[str, Any],
+    include_comment_note: bool = True,
+    inline_links: bool = False,
+) -> str:
+  runtime_str = f"{movie['runtime']} mins" if movie["runtime"] else "Feature Film"
+  tagline_str = f'"{movie["tagline"]}"\n\n' if movie["tagline"] else ""
+  if inline_links:
+    comment_line = ""
+    links_suffix = f"\n\n{build_all_links_block()}"
+  else:
+    comment_line = (
+        "👇 Official app install links & community channels are in the comments"
+        " below!\n\n"
+        if include_comment_note
+        else ""
+    )
+    links_suffix = ""
+
+  return (
+      f"🎬 {movie['title']}\n"
+      f"{tagline_str}"
+      f"📅 Release: {movie['release_date']} | ⭐ Rating:"
+      f" {movie['vote_average']}/10 ({movie['vote_count']} votes)\n"
+      f"⏱️ Runtime: {runtime_str} | 🎭 Genres: {movie['genres']}\n\n"
+      f"📖 𝗦𝗧𝗢𝗥𝗬 𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪:\n{movie['overview']}\n\n"
+      "🍿 Stream thousands of movies in full HD on FILM BOX!\n"
+      f"{comment_line}"
+      "#FilmBox #Movies #TrendingMovies #Cinema #MovieNight"
+      f"{links_suffix}"
+  )
+
+
+def is_comment_rate_limit(data: Dict[str, Any]) -> bool:
+  err = data.get("error") or {}
+  code = err.get("code")
+  subcode = err.get("error_subcode")
+  msg = str(err.get("message", "")).lower()
+  return (
+      code == 368
+      or subcode == 1390008
+      or "limit how often you can post, comment" in msg
+  )
+
+
+def attach_links_to_post(
+    post_id: str, movie: Dict[str, Any], has_photo: bool
+) -> bool:
+  """Updates the post itself with links when Facebook hits the comment rate limit."""
+  url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}"
+  updated_text = build_caption(
+      movie, include_comment_note=False, inline_links=True
+  )
+  field_name = "caption" if has_photo else "message"
+  payload = {
+      field_name: updated_text,
+      "access_token": FB_PAGE_ACCESS_TOKEN,
+  }
+  for attempt in range(1, 4):
+    try:
+      response = requests.post(url, data=payload, timeout=REQUEST_TIMEOUT)
+      body = response.json()
+      if response.ok:
+        print(f"  [OK] Comment limit reached — links added to post {post_id}")
+        return True
+      print(
+          f"  [WARN] Failed adding links to post {post_id}"
+          f" (attempt {attempt}): {body}"
+      )
+    except requests.RequestException as exc:
+      print(
+          f"  [WARN] Error adding links to post {post_id}"
+          f" (attempt {attempt}): {exc}"
+      )
+    time.sleep(5 * attempt)
+  return False
+
+
+def post_single_comment(
+    post_id: str, message: str, label: str
+) -> Tuple[bool, bool]:
+  """Returns (success, comment_limit_reached)."""
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}/comments"
   payload = {
       "message": message,
@@ -329,10 +394,19 @@ def post_single_comment(post_id: str, message: str, label: str) -> bool:
       response = requests.post(url, data=payload, timeout=REQUEST_TIMEOUT)
       if response.ok:
         print(f"  [OK] {label} comment added to post {post_id}")
-        return True
+        return True, False
+
+      body = response.json()
+      if is_comment_rate_limit(body):
+        print(
+            f"  [LIMIT] Facebook comment limit reached on {label} for"
+            f" {post_id}: {body.get('error', {}).get('message', body)}"
+        )
+        return False, True
+
       print(
           f"  [WARN] {label} comment attempt {attempt} failed for {post_id}:"
-          f" {response.text}"
+          f" {body}"
       )
     except requests.RequestException as exc:
       print(
@@ -340,10 +414,11 @@ def post_single_comment(post_id: str, message: str, label: str) -> bool:
           f" {post_id}: {exc}"
       )
     time.sleep(5 * attempt)
-  return False
+  return False, False
 
 
-def post_links_comments(post_id: str) -> None:
+def post_links_comments(post_id: str) -> bool:
+  """Posts the 3 comments in order. Returns True if comment limit was reached."""
   comments = [
       ("Comment 1 (Other Apps & Links)", build_other_links_comment()),
       ("Comment 2 (Film Box)", build_film_box_comment()),
@@ -352,16 +427,28 @@ def post_links_comments(post_id: str) -> None:
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
       time.sleep(2)
-    post_single_comment(post_id, text, label)
+    ok, rate_limited = post_single_comment(post_id, text, label)
+    if rate_limited:
+      return True
+    if not ok:
+      print(f"  [WARN] Continuing despite failed {label} on {post_id}")
+  return False
 
 
-def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
-  """Retries transient errors/rate limits and returns 'ok', 'spam_blocked', or 'error'."""
+def post_to_facebook_direct(
+    movie: Dict[str, Any], comment_limit_active: bool
+) -> Tuple[str, bool]:
+  """Returns (status, comment_limit_active) where status is 'ok', 'spam_blocked', or 'error'."""
   title = movie["title"]
   poster_url = movie["poster_url"]
-  caption = build_caption(movie, include_comment_note=True)
+  has_photo = bool(poster_url)
+  caption = build_caption(
+      movie,
+      include_comment_note=not comment_limit_active,
+      inline_links=comment_limit_active,
+  )
 
-  if poster_url:
+  if has_photo:
     endpoint = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{FB_PAGE_ID}/photos"
     payload = {
         "url": poster_url,
@@ -385,10 +472,19 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
       if response.ok:
         target_post_id = data.get("post_id") or data.get("id")
         print(f"[FB-DIRECT OK] Published '{title}' (Post ID: {target_post_id})")
+        limit_hit = comment_limit_active
         if target_post_id:
-          time.sleep(2)
-          post_links_comments(target_post_id)
-        return "ok"
+          if comment_limit_active:
+            print(
+                f"  [INFO] Comment limit active; links included directly on"
+                f" post {target_post_id}."
+            )
+          else:
+            time.sleep(2)
+            limit_hit = post_links_comments(target_post_id)
+            if limit_hit:
+              attach_links_to_post(target_post_id, movie, has_photo)
+        return "ok", limit_hit
 
       err_obj = data.get("error") or {}
       err_code = err_obj.get("code")
@@ -403,7 +499,7 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
           print("[WAIT] Meta 368 temporary block; waiting 120s to retry...")
           time.sleep(120)
           continue
-        return "spam_blocked"
+        return "spam_blocked", comment_limit_active
 
       # 190 = invalid/expired token (cannot recover by retrying)
       if err_code == 190:
@@ -421,7 +517,7 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
       print(f"[RETRY] Waiting {wait_s}s before retrying '{title}'...")
       time.sleep(wait_s)
 
-  return "error"
+  return "error", comment_limit_active
 
 
 def post_to_buffer_facebook(
@@ -433,13 +529,7 @@ def post_to_buffer_facebook(
   due_at_iso = scheduled_for.astimezone(timezone.utc).strftime(
       "%Y-%m-%dT%H:%M:%SZ"
   )
-  base_caption = build_caption(movie, include_comment_note=False)
-  all_links = "\n\n".join([
-      build_other_links_comment(),
-      build_film_box_comment(),
-      build_film_box_tv_comment(),
-  ])
-  text = f"{base_caption}\n\n{all_links}"
+  text = build_caption(movie, include_comment_note=False, inline_links=True)
   mutation = """
     mutation CreateMoviePost($input: CreatePostInput!) {
       createPost(input: $input) {
@@ -543,6 +633,7 @@ def main() -> None:
 
   fb_direct_ok = 0
   buf_fb_ok = 0
+  comment_limit_active = False
 
   for run_attempt in range(1, MAX_RUN_ATTEMPTS + 1):
     remaining_direct = max(0, DIRECT_FB_COUNT - fb_direct_ok)
@@ -582,7 +673,9 @@ def main() -> None:
     ]
 
     for movie in direct_batch:
-      status = post_to_facebook_direct(movie)
+      status, comment_limit_active = post_to_facebook_direct(
+          movie, comment_limit_active
+      )
       if status == "ok":
         posted_ids.add(movie["id"])
         fb_direct_ok += 1
