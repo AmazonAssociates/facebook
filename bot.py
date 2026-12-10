@@ -244,7 +244,7 @@ def fetch_category_movie(
   return None
 
 
-def build_other_links_comment() -> str:
+def build_other_links_text() -> str:
   return (
       "🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
       "🧠 Challenge your tactical sorting skills in Shelf Sort, an addictive"
@@ -289,7 +289,7 @@ def build_other_links_comment() -> str:
   )
 
 
-def build_film_box_comment() -> str:
+def build_film_box_text() -> str:
   return (
       "📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
       "🎬 Watch movies and series on the go with the official FILM BOX Android"
@@ -299,7 +299,7 @@ def build_film_box_comment() -> str:
   )
 
 
-def build_film_box_tv_comment() -> str:
+def build_film_box_tv_text() -> str:
   return (
       "📺 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫 𝗧𝗩 - 𝗟𝗜𝗩𝗘 𝗧𝗩, 𝗙𝗢𝗢𝗧𝗕𝗔𝗟𝗟 & 𝗪𝗢𝗥𝗟𝗗 𝗥𝗔𝗗𝗜𝗢:\n"
       "🌍 Experience unlimited global entertainment in one powerful app!"
@@ -312,12 +312,22 @@ def build_film_box_tv_comment() -> str:
   )
 
 
-def build_all_links_block() -> str:
+def build_post_links_block() -> str:
+  """Places Film Box and Film Box TV last when links appear on the post."""
   return "\n\n".join([
-      build_other_links_comment(),
-      build_film_box_comment(),
-      build_film_box_tv_comment(),
+      build_other_links_text(),
+      build_film_box_text(),
+      build_film_box_tv_text(),
   ])
+
+
+def build_comment_sequence() -> List[Tuple[str, str]]:
+  """Places Film Box and Film Box TV last in the comment sequence."""
+  return [
+      ("Comment 1 (Other Apps & Links)", build_other_links_text()),
+      ("Comment 2 (Film Box)", build_film_box_text()),
+      ("Comment 3 (Film Box TV)", build_film_box_tv_text()),
+  ]
 
 
 def build_caption(
@@ -329,7 +339,7 @@ def build_caption(
   tagline_str = f'"{movie["tagline"]}"\n\n' if movie["tagline"] else ""
   if inline_links:
     comment_line = ""
-    links_suffix = f"\n\n{build_all_links_block()}"
+    links_suffix = f"\n\n{build_post_links_block()}"
   else:
     comment_line = (
         "👇 Official app install links & community channels are in the comments"
@@ -437,11 +447,7 @@ def post_single_comment(
 
 def post_links_comments(post_id: str) -> bool:
   """Posts the 3 comments in order. Returns True if comment limit was reached."""
-  comments = [
-      ("Comment 1 (Other Apps & Links)", build_other_links_comment()),
-      ("Comment 2 (Film Box)", build_film_box_comment()),
-      ("Comment 3 (Film Box TV)", build_film_box_tv_comment()),
-  ]
+  comments = build_comment_sequence()
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
       time.sleep(2)
