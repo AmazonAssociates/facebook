@@ -64,6 +64,24 @@ PAYPAL_LINK = (
     "https://www.paypal.com/donate?business=lomalianorman@gmail.com&currency_code=USD"
 )
 
+# Movie tags + #followers + Top 10 high-volume social media hashtags
+TOP_10_HASHTAGS: List[str] = [
+    "#love",
+    "#instagood",
+    "#fashion",
+    "#photooftheday",
+    "#beautiful",
+    "#art",
+    "#photography",
+    "#happy",
+    "#nature",
+    "#fitness",
+]
+BASE_HASHTAGS: str = (
+    "#FilmBox #Movies #TrendingMovies #Cinema #MovieNight #followers "
+    + " ".join(TOP_10_HASHTAGS)
+)
+
 GENRES: Dict[str, int] = {
     "Action": 28,
     "Comedy": 35,
@@ -330,7 +348,7 @@ def build_caption(
       f"📖 𝗦𝗧𝗢𝗥𝗬 𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪:\n{movie['overview']}\n\n"
       "🍿 Stream thousands of movies in full HD on FILM BOX!\n"
       f"{comment_line}"
-      "#FilmBox #Movies #TrendingMovies #Cinema #MovieNight"
+      f"{BASE_HASHTAGS}"
       f"{links_suffix}"
   )
 
@@ -493,7 +511,7 @@ def post_to_facebook_direct(
           f" '{title}': {data}"
       )
 
-      # 368 = temporary policy/spam block; pause longer before retrying
+      # 368 = temporary policy/spam block on post creation; pause longer before retrying
       if err_code == 368:
         if attempt < MAX_ITEM_RETRIES:
           print("[WAIT] Meta 368 temporary block; waiting 120s to retry...")
