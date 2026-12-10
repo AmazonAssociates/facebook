@@ -244,7 +244,7 @@ def fetch_category_movie(
   return None
 
 
-def build_other_links_text() -> str:
+def build_other_apk_links_text() -> str:
   return (
       "🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
       "🧠 Challenge your tactical sorting skills in Shelf Sort, an addictive"
@@ -278,7 +278,13 @@ def build_other_links_text() -> str:
       "✨ Create your account, select your country with full international"
       " phone support, watch ads to earn rewards, track your balance and"
       " history, and request withdrawals from a vibrant dashboard.\n"
-      f"🚀 Install: {WATCH_EARN_LINK}\n\n"
+      f"🚀 Install: {WATCH_EARN_LINK}"
+  )
+
+
+def build_other_links_comment() -> str:
+  return (
+      f"{build_other_apk_links_text()}\n\n"
       f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n🔗 {BLOGGER_LINK}\n\n"
       f"📘 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗣𝗔𝗚𝗘:\n🔗 {FB_PAGE_LINK}\n\n"
       f"👥 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗚𝗥𝗢𝗨𝗣:\n🔗 {FB_GROUP_LINK}\n\n"
@@ -313,18 +319,18 @@ def build_film_box_tv_text() -> str:
 
 
 def build_post_links_block() -> str:
-  """Places Film Box and Film Box TV last when links appear on the post."""
+  """On-post links: ONLY APK links, with Film Box and Film Box TV last."""
   return "\n\n".join([
-      build_other_links_text(),
+      build_other_apk_links_text(),
       build_film_box_text(),
       build_film_box_tv_text(),
   ])
 
 
 def build_comment_sequence() -> List[Tuple[str, str]]:
-  """Places Film Box and Film Box TV last in the comment sequence."""
+  """Comment sequence: Other links first, then Film Box and Film Box TV last."""
   return [
-      ("Comment 1 (Other Apps & Links)", build_other_links_text()),
+      ("Comment 1 (Other Apps & Links)", build_other_links_comment()),
       ("Comment 2 (Film Box)", build_film_box_text()),
       ("Comment 3 (Film Box TV)", build_film_box_tv_text()),
   ]
@@ -378,7 +384,7 @@ def is_comment_rate_limit(data: Dict[str, Any]) -> bool:
 def attach_links_to_post(
     post_id: str, movie: Dict[str, Any], has_photo: bool
 ) -> bool:
-  """Updates the post itself with links when Facebook hits the comment rate limit."""
+  """Updates the post itself with ONLY APK links when comment limit is reached."""
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}"
   updated_text = build_caption(
       movie, include_comment_note=False, inline_links=True
@@ -393,7 +399,7 @@ def attach_links_to_post(
       response = requests.post(url, data=payload, timeout=REQUEST_TIMEOUT)
       body = response.json()
       if response.ok:
-        print(f"  [OK] Comment limit reached — links added to post {post_id}")
+        print(f"  [OK] Comment limit reached — APK links added to post {post_id}")
         return True
       print(
           f"  [WARN] Failed adding links to post {post_id}"
@@ -500,7 +506,7 @@ def post_to_facebook_direct(
         if target_post_id:
           if comment_limit_active:
             print(
-                f"  [INFO] Comment limit active; links included directly on"
+                f"  [INFO] Comment limit active; APK links included directly on"
                 f" post {target_post_id}."
             )
           else:
