@@ -388,16 +388,15 @@ def is_comment_rate_limit(data: Dict[str, Any]) -> bool:
 
 
 def attach_links_to_post(
-    post_id: str, movie: Dict[str, Any], has_photo: bool
+    post_id: str, movie: Dict[str, Any], has_photo: bool = False
 ) -> bool:
   """Updates the post with APK, WhatsApp, and Blogger links when commenting fails."""
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}"
   updated_text = build_caption(
       movie, include_comment_note=False, inline_links=True
   )
-  field_name = "caption" if has_photo else "message"
   payload = {
-      field_name: updated_text,
+      "message": updated_text,
       "access_token": FB_PAGE_ACCESS_TOKEN,
   }
   for attempt in range(1, 4):
