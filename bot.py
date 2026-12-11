@@ -319,9 +319,15 @@ def build_film_box_tv_text() -> str:
 
 
 def build_post_links_block() -> str:
-  """On-post links for Buffer/scheduled posts: ONLY APK links, Film Box & Film Box TV last."""
+  """On-post links: ONLY APK links, Blogger, and WhatsApp links (Film Box & Film Box TV last)."""
+  blogger_and_whatsapp = (
+      f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n🔗 {BLOGGER_LINK}\n\n"
+      f"💬 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗩𝗜𝗣 𝗖𝗢𝗠𝗠𝗨𝗡𝗜𝗧𝗬:\n🔗 {WHATSAPP_LINK}\n\n"
+      f"📢 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗖𝗛𝗔𝗡𝗡𝗘𝗟:\n🔗 {WHATSAPP_CHANNEL_LINK}"
+  )
   return "\n\n".join([
       build_other_apk_links_text(),
+      blogger_and_whatsapp,
       build_film_box_text(),
       build_film_box_tv_text(),
   ])
@@ -370,25 +376,80 @@ def build_caption(
 
 
 def is_comment_rate_limit(data: Dict[str, Any]) -> bool:
-  # Always return False so comment attempts are never skipped based on error codes
+  err = data.get("error") or {}
+  code = err.get("code")
+  subcode = err.get("error_subcode")
+  msg = str(err.get("message", "")).lower()
+  return (
+      code == 368
+      or subcode == 1390008
+      or "limit how often you can post, comment" in msg
+  )
+
+
+def attach_links_to_post(
+    post_id: str, movie: Dict[str, Any], has_photo: bool
+) -> bool:
+  """Updates the post with APK, WhatsApp, and Blogger links when commenting fails."""
+  url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}"
+  updated_text = build_caption(
+      movie, include_comment_note=False, inline_links=True
+  )
+  field_name = "caption" if has_photo else "message"
+  payload = {
+      field_name: updated_text,
+      "access_token": FB_PAGE_ACCESS_TOKEN,
+  }
+  for attempt in range(1, 4):
+    try:
+      response = requests.post(url, data=payload, timeout=REQUEST_TIMEOUT)
+      body = response.json()
+      if response.ok:
+        print(
+            f"  [OK] Comment failed — APK, WhatsApp & Blogger links added to"
+            f" post {post_id}"
+        )
+        return True
+      print(
+          f"  [WARN] Failed adding links to post {post_id}"
+          f" (attempt {attempt}): {body}"
+      )
+    except requests.RequestException as exc:
+      print(
+          f"  [WARN] Error adding links to post {post_id}"
+          f" (attempt {attempt}): {exc}"
+      )
+    time.sleep(5 * attempt)
   return False
 
 
-def post_single_comment(post_id: str, message: str, label: str) -> bool:
+def post_single_comment(
+    post_id: str, message: str, label: str
+) -> Tuple[bool, bool]:
+  """Returns (success, comment_limit_reached)."""
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}/comments"
   payload = {
       "message": message,
       "access_token": FB_PAGE_ACCESS_TOKEN,
   }
-  for attempt in range(1, 5):
+  for attempt in range(1, 4):
     try:
       response = requests.post(url, data=payload, timeout=REQUEST_TIMEOUT)
       if response.ok:
         print(f"  [OK] {label} comment added to post {post_id}")
-        return True
+        return True, False
+
+      body = response.json()
+      if is_comment_rate_limit(body):
+        print(
+            f"  [LIMIT] Facebook comment limit hit on {label} for {post_id}:"
+            f" {body.get('error', {}).get('message', body)}"
+        )
+        return False, True
+
       print(
           f"  [WARN] {label} comment attempt {attempt} failed for {post_id}:"
-          f" {response.text}"
+          f" {body}"
       )
     except requests.RequestException as exc:
       print(
@@ -396,25 +457,30 @@ def post_single_comment(post_id: str, message: str, label: str) -> bool:
           f" {post_id}: {exc}"
       )
     time.sleep(5 * attempt)
-  return False
+  return False, False
 
 
-def post_links_comments(post_id: str) -> None:
-  """Always attempts all 3 comments on every post without skipping."""
+def post_links_comments(post_id: str) -> bool:
+  """Attempts the 3 comments on every post. Returns True if any comment fails."""
   comments = build_comment_sequence()
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
       time.sleep(2)
-    post_single_comment(post_id, text, label)
+    ok, rate_limited = post_single_comment(post_id, text, label)
+    if rate_limited or not ok:
+      print(f"  [WARN] {label} failed on {post_id}; switching to post fallback.")
+      return True
+  return False
 
 
 def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
-  """Retries transient errors/rate limits and returns 'ok', 'spam_blocked', or 'error'."""
+  """Always tries comments on every post; if commenting fails, adds APK, WhatsApp & Blogger links to the post."""
   title = movie["title"]
   poster_url = movie["poster_url"]
+  has_photo = bool(poster_url)
   caption = build_caption(movie, include_comment_note=True, inline_links=False)
 
-  if poster_url:
+  if has_photo:
     endpoint = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{FB_PAGE_ID}/photos"
     payload = {
         "url": poster_url,
@@ -440,7 +506,9 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
         print(f"[FB-DIRECT OK] Published '{title}' (Post ID: {target_post_id})")
         if target_post_id:
           time.sleep(2)
-          post_links_comments(target_post_id)
+          comment_failed = post_links_comments(target_post_id)
+          if comment_failed:
+            attach_links_to_post(target_post_id, movie, has_photo)
         return "ok"
 
       err_obj = data.get("error") or {}
