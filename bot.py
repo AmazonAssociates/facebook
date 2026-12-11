@@ -95,6 +95,9 @@ GENRES: Dict[str, int] = {
     "Crime": 80,
 }
 
+# Tracks whether Facebook's comment rate limit (368 / 1390008) has been reached
+COMMENT_LIMIT_REACHED = False
+
 
 def load_history() -> Tuple[Set[int], str, Dict[str, int]]:
   """Returns (posted_movie_ids, buffer_last_run_date_utc, genre_page_cursors)."""
@@ -391,6 +394,7 @@ def attach_links_to_post(
     post_id: str, movie: Dict[str, Any], has_photo: bool = False
 ) -> bool:
   """Updates the post with APK, WhatsApp, and Blogger links when commenting fails."""
+  global COMMENT_LIMIT_REACHED
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}"
   updated_text = build_caption(
       movie, include_comment_note=False, inline_links=True
@@ -409,6 +413,13 @@ def attach_links_to_post(
             f" post {post_id}"
         )
         return True
+      if is_comment_rate_limit(body):
+        COMMENT_LIMIT_REACHED = True
+        print(
+            f"  [LIMIT] Facebook rate limit hit while updating post {post_id};"
+            " skipping further post edits."
+        )
+        return False
       print(
           f"  [WARN] Failed adding links to post {post_id}"
           f" (attempt {attempt}): {body}"
@@ -426,6 +437,7 @@ def post_single_comment(
     post_id: str, message: str, label: str
 ) -> Tuple[bool, bool]:
   """Returns (success, comment_limit_reached)."""
+  global COMMENT_LIMIT_REACHED
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}/comments"
   payload = {
       "message": message,
@@ -440,6 +452,7 @@ def post_single_comment(
 
       body = response.json()
       if is_comment_rate_limit(body):
+        COMMENT_LIMIT_REACHED = True
         print(
             f"  [LIMIT] Facebook comment limit hit on {label} for {post_id}:"
             f" {body.get('error', {}).get('message', body)}"
@@ -459,25 +472,33 @@ def post_single_comment(
   return False, False
 
 
-def post_links_comments(post_id: str) -> bool:
-  """Attempts the 3 comments on every post. Returns True if any comment fails."""
+def post_links_comments(post_id: str) -> Tuple[bool, bool]:
+  """Attempts the 3 comments. Returns (any_failed, rate_limited)."""
   comments = build_comment_sequence()
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
       time.sleep(2)
     ok, rate_limited = post_single_comment(post_id, text, label)
-    if rate_limited or not ok:
+    if rate_limited:
+      return True, True
+    if not ok:
       print(f"  [WARN] {label} failed on {post_id}; switching to post fallback.")
-      return True
-  return False
+      return True, False
+  return False, False
 
 
 def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
-  """Always tries comments on every post; if commenting fails, adds APK, WhatsApp & Blogger links to the post."""
+  """Put links directly on the post when comment limit is reached; otherwise try comments first."""
+  global COMMENT_LIMIT_REACHED
   title = movie["title"]
   poster_url = movie["poster_url"]
   has_photo = bool(poster_url)
-  caption = build_caption(movie, include_comment_note=True, inline_links=False)
+  put_links_on_post = COMMENT_LIMIT_REACHED
+  caption = build_caption(
+      movie,
+      include_comment_note=not put_links_on_post,
+      inline_links=put_links_on_post,
+  )
 
   if has_photo:
     endpoint = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{FB_PAGE_ID}/photos"
@@ -503,10 +524,10 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
       if response.ok:
         target_post_id = data.get("post_id") or data.get("id")
         print(f"[FB-DIRECT OK] Published '{title}' (Post ID: {target_post_id})")
-        if target_post_id:
+        if target_post_id and not put_links_on_post:
           time.sleep(2)
-          comment_failed = post_links_comments(target_post_id)
-          if comment_failed:
+          comment_failed, rate_limited = post_links_comments(target_post_id)
+          if comment_failed and not rate_limited:
             attach_links_to_post(target_post_id, movie, has_photo)
         return "ok"
 
