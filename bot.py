@@ -26,19 +26,20 @@ GRAPH_API_VERSION = "v22.0"
 BUFFER_GRAPHQL_URL = "https://api.buffer.com"
 HISTORY_FILE = "posted_movies.json"
 
-# Direct FB runs on every scheduled trigger; Buffer runs ONCE per UTC day (max 10 posts)
-DIRECT_FB_COUNT = 15
+# Direct FB runs every 2 hours (12 runs/day * 12 posts = 144 posts/day)
+# Buffer runs ONCE per UTC day (10 posts/day) -> ~154 total posts/day
+DIRECT_FB_COUNT = 500
 BUFFER_FB_COUNT = 10
 
 BUFFER_START_DELAY_HOURS = 1
-BUFFER_INTERVAL_HOURS = 2
+BUFFER_INTERVAL_HOURS = 1
 
 REQUEST_TIMEOUT = 30
 POST_DELAY_SECONDS = 8
 MAX_ITEM_RETRIES = 5
 RETRY_BACKOFF_SECONDS = 45
-MAX_RUN_ATTEMPTS = 4
-RUN_RETRY_WAIT_SECONDS = 120
+MAX_RUN_ATTEMPTS = 6
+RUN_RETRY_WAIT_SECONDS = 180
 
 # Official App Links & Platforms
 FILM_BOX_TV_LINK = "https://drive.google.com/file/d/15YuI39ccXY4lznuBBGoi5NS_hPfBcvPQ/view?usp=sharing"
@@ -63,6 +64,7 @@ PAYPAL_LINK = (
     "https://www.paypal.com/donate?business=lomalianorman@gmail.com&currency_code=USD"
 )
 
+# Movie tags + #followers + Top 10 high-volume social media hashtags
 TOP_10_HASHTAGS: List[str] = [
     "#love",
     "#instagood",
@@ -93,6 +95,7 @@ GENRES: Dict[str, int] = {
     "Crime": 80,
 }
 
+# Tracks whether Facebook's comment rate limit (368 / 1390008) has been reached
 COMMENT_LIMIT_REACHED = False
 BUFFER_DAILY_LIMIT_HIT = False
 
@@ -320,6 +323,7 @@ def build_film_box_tv_text() -> str:
 
 
 def build_post_links_block() -> str:
+  """On-post links: ONLY APK links, Blogger, and WhatsApp links (Film Box & Film Box TV last)."""
   blogger_and_whatsapp = (
       f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n🔗 {BLOGGER_LINK}\n\n"
       f"💬 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗩𝗜𝗣 𝗖𝗢𝗠𝗠𝗨𝗡𝗜𝗧𝗬:\n🔗 {WHATSAPP_LINK}\n\n"
@@ -334,6 +338,7 @@ def build_post_links_block() -> str:
 
 
 def build_comment_sequence() -> List[Tuple[str, str]]:
+  """Comment sequence: Other links first, then Film Box and Film Box TV last."""
   return [
       ("Comment 1 (Other Apps & Links)", build_other_links_comment()),
       ("Comment 2 (Film Box)", build_film_box_text()),
@@ -389,6 +394,7 @@ def is_comment_rate_limit(data: Dict[str, Any]) -> bool:
 def attach_links_to_post(
     post_id: str, movie: Dict[str, Any], has_photo: bool = False
 ) -> bool:
+  """Updates the post with APK, WhatsApp, and Blogger links when commenting fails."""
   global COMMENT_LIMIT_REACHED
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}"
   updated_text = build_caption(
@@ -431,6 +437,7 @@ def attach_links_to_post(
 def post_single_comment(
     post_id: str, message: str, label: str
 ) -> Tuple[bool, bool]:
+  """Returns (success, comment_limit_reached)."""
   global COMMENT_LIMIT_REACHED
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}/comments"
   payload = {
@@ -467,6 +474,7 @@ def post_single_comment(
 
 
 def post_links_comments(post_id: str) -> Tuple[bool, bool]:
+  """Attempts the 3 comments. Returns (any_failed, rate_limited)."""
   comments = build_comment_sequence()
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
@@ -481,6 +489,7 @@ def post_links_comments(post_id: str) -> Tuple[bool, bool]:
 
 
 def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
+  """Put links directly on the post when comment limit is reached; otherwise try comments first."""
   global COMMENT_LIMIT_REACHED
   title = movie["title"]
   poster_url = movie["poster_url"]
@@ -530,6 +539,7 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
           f" '{title}': {data}"
       )
 
+      # 368 = temporary policy/spam block on post creation; pause longer before retrying
       if err_code == 368:
         if attempt < MAX_ITEM_RETRIES:
           print("[WAIT] Meta 368 temporary block; waiting 120s to retry...")
@@ -537,6 +547,7 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
           continue
         return "spam_blocked"
 
+      # 190 = invalid/expired token (cannot recover by retrying)
       if err_code == 190:
         print("[FATAL] FB_PAGE_ACCESS_TOKEN is invalid or expired.")
         sys.exit(1)
@@ -667,7 +678,7 @@ def main() -> None:
   posted_ids, last_buffer_date, genre_pages = load_history()
   today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-  # Buffer runs STRICTLY ONCE per UTC day (max 10 posts); Direct FB runs on EVERY trigger
+  # Buffer runs ONCE per UTC day (10 posts); Direct FB runs on EVERY trigger
   run_buffer_today = (
       bool(BUFFER_API_KEY and BUFFER_FB_CHANNEL_ID)
       and BUFFER_FB_COUNT > 0
@@ -719,7 +730,6 @@ def main() -> None:
         remaining_direct : remaining_direct + remaining_buffer
     ]
 
-    # 1. Direct Facebook batch (runs on every scheduled trigger)
     for movie in direct_batch:
       status = post_to_facebook_direct(movie)
       if status == "ok":
@@ -731,9 +741,7 @@ def main() -> None:
         break
       time.sleep(POST_DELAY_SECONDS)
 
-    # 2. Buffer batch (runs ONLY once per UTC day)
     if run_buffer_today and buffer_batch and not BUFFER_DAILY_LIMIT_HIT:
-      # Lock today's date as soon as Buffer starts so it won't re-run on subsequent triggers today
       last_buffer_date = today_utc
       save_history(posted_ids, last_buffer_date, genre_pages)
 
@@ -742,7 +750,6 @@ def main() -> None:
       )
       for idx, movie in enumerate(buffer_batch):
         if BUFFER_DAILY_LIMIT_HIT:
-          print("[INFO] Buffer daily queue limit reached; stopping Buffer batch.")
           break
         slot_time = base_time + timedelta(
             hours=(buf_fb_ok + idx) * BUFFER_INTERVAL_HOURS
@@ -769,8 +776,8 @@ def main() -> None:
   if not run_buffer_today:
     if last_buffer_date == today_utc:
       print(
-          f"[INFO] Buffer Facebook batch skipped (already ran today on"
-          f" {today_utc})."
+          f"[INFO] Buffer Facebook batch skipped (already scheduled 10 posts"
+          f" today on {today_utc})."
       )
     else:
       print(
@@ -784,6 +791,7 @@ def main() -> None:
       f"Buffer FB: {buf_fb_ok}/{buffer_target_count}"
   )
 
+  # Exit non-zero if nothing posted so GitHub Actions retry loop triggers
   if fb_direct_ok == 0 and buf_fb_ok == 0:
     sys.exit(1)
 
