@@ -100,38 +100,45 @@ COMMENT_LIMIT_REACHED = False
 BUFFER_DAILY_LIMIT_HIT = False
 
 
-def load_history() -> Tuple[Set[int], str, Dict[str, int]]:
-  """Returns (posted_movie_ids, buffer_last_run_date_utc, genre_page_cursors)."""
+def load_history() -> Tuple[Set[int], str, int, Dict[str, int]]:
+  """Returns (posted_movie_ids, buffer_last_run_date_utc, buffer_scheduled_count, genre_page_cursors)."""
   if not os.path.exists(HISTORY_FILE):
-    return set(), "", {}
+    return set(), "", 0, {}
   try:
     with open(HISTORY_FILE, "r", encoding="utf-8") as f:
       data = json.load(f)
       if isinstance(data, list):
-        return set(data), "", {}
+        return set(data), "", 0, {}
       if isinstance(data, dict):
         posted_ids = set(data.get("posted_ids", []))
         last_buf_date = str(data.get("buffer_last_run_date", "")).strip()
+        raw_buf_count = data.get("buffer_scheduled_count", 0)
+        try:
+          buf_count = max(0, int(raw_buf_count))
+        except (TypeError, ValueError):
+          buf_count = 0
         raw_pages = data.get("genre_pages", {})
         genre_pages = (
             {str(k): int(v) for k, v in raw_pages.items()}
             if isinstance(raw_pages, dict)
             else {}
         )
-        return posted_ids, last_buf_date, genre_pages
-      return set(), "", {}
+        return posted_ids, last_buf_date, buf_count, genre_pages
+      return set(), "", 0, {}
   except (json.JSONDecodeError, OSError) as exc:
     print(f"[WARN] Could not read {HISTORY_FILE}, starting fresh: {exc}")
-    return set(), "", {}
+    return set(), "", 0, {}
 
 
 def save_history(
     posted_ids: Set[int],
     buffer_last_run_date: str,
+    buffer_scheduled_count: int,
     genre_pages: Dict[str, int],
 ) -> None:
   payload = {
       "buffer_last_run_date": buffer_last_run_date,
+      "buffer_scheduled_count": max(0, int(buffer_scheduled_count)),
       "last_run_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
       "genre_pages": genre_pages,
       "posted_ids": sorted(posted_ids),
@@ -323,17 +330,17 @@ def build_film_box_tv_text() -> str:
 
 
 def build_post_links_block() -> str:
-  """On-post links: ONLY APK links, Blogger, and WhatsApp links (Film Box & Film Box TV last)."""
+  """On-post links: ONLY APK links, Blogger, and WhatsApp links (Film Box & Film Box TV first)."""
   blogger_and_whatsapp = (
       f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n🔗 {BLOGGER_LINK}\n\n"
       f"💬 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗩𝗜𝗣 𝗖𝗢𝗠𝗠𝗨𝗡𝗜𝗧𝗬:\n🔗 {WHATSAPP_LINK}\n\n"
       f"📢 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗖𝗛𝗔𝗡𝗡𝗘𝗟:\n🔗 {WHATSAPP_CHANNEL_LINK}"
   )
   return "\n\n".join([
-      build_other_apk_links_text(),
-      blogger_and_whatsapp,
       build_film_box_text(),
       build_film_box_tv_text(),
+      build_other_apk_links_text(),
+      blogger_and_whatsapp,
   ])
 
 
@@ -566,6 +573,59 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
   return "error"
 
 
+def count_buffer_posts_today(channel_id: str, today_utc: str) -> Optional[int]:
+  """Returns how many Buffer posts are already scheduled/queued for today_utc, or None if check fails."""
+  if not BUFFER_API_KEY or not channel_id:
+    return None
+
+  query = """
+    query ChannelPosts($input: PostsInput!) {
+      posts(input: $input) {
+        edges {
+          node {
+            id
+            status
+            dueAt
+          }
+        }
+      }
+    }
+    """
+  variables = {
+      "input": {
+          "channelId": channel_id,
+          "filter": {"status": ["scheduled", "draft"]},
+          "first": 50,
+      }
+  }
+  headers = {
+      "Authorization": f"Bearer {BUFFER_API_KEY}",
+      "Content-Type": "application/json",
+  }
+  try:
+    resp = requests.post(
+        BUFFER_GRAPHQL_URL,
+        headers=headers,
+        json={"query": query, "variables": variables},
+        timeout=REQUEST_TIMEOUT,
+    )
+    if not resp.ok:
+      return None
+    data = resp.json()
+    if data.get("errors"):
+      return None
+    edges = (((data.get("data") or {}).get("posts") or {}).get("edges")) or []
+    count = 0
+    for edge in edges:
+      node = (edge or {}).get("node") or {}
+      due_at = str(node.get("dueAt") or "")
+      if due_at.startswith(today_utc):
+        count += 1
+    return count
+  except requests.RequestException:
+    return None
+
+
 def post_to_buffer_facebook(
     movie: Dict[str, Any], channel_id: str, scheduled_for: datetime
 ) -> bool:
@@ -668,6 +728,8 @@ def post_to_buffer_facebook(
 
 
 def main() -> None:
+  global BUFFER_DAILY_LIMIT_HIT
+
   if not TMDB_API_KEY or not FB_PAGE_ACCESS_TOKEN:
     print(
         "[FATAL] Missing required environment variables: TMDB_API_KEY or"
@@ -675,16 +737,43 @@ def main() -> None:
     )
     sys.exit(1)
 
-  posted_ids, last_buffer_date, genre_pages = load_history()
+  posted_ids, last_buffer_date, buffer_scheduled_today, genre_pages = (
+      load_history()
+  )
   today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+  if last_buffer_date != today_utc:
+    buffer_scheduled_today = 0
+    last_buffer_date = today_utc
+
+  buffer_configured = (
+      bool(BUFFER_API_KEY and BUFFER_FB_CHANNEL_ID) and BUFFER_FB_COUNT > 0
+  )
+  if buffer_configured:
+    live_buf_count = count_buffer_posts_today(BUFFER_FB_CHANNEL_ID, today_utc)
+    if live_buf_count is not None:
+      buffer_scheduled_today = max(buffer_scheduled_today, live_buf_count)
+      save_history(
+          posted_ids, last_buffer_date, buffer_scheduled_today, genre_pages
+      )
+      if buffer_scheduled_today >= BUFFER_FB_COUNT:
+        BUFFER_DAILY_LIMIT_HIT = True
+        print(
+            f"[INFO] Confirmed {buffer_scheduled_today}/{BUFFER_FB_COUNT} Buffer"
+            f" posts already queued for {today_utc}; skipping Buffer."
+        )
 
   # Buffer runs ONCE per UTC day (10 posts); Direct FB runs on EVERY trigger
   run_buffer_today = (
-      bool(BUFFER_API_KEY and BUFFER_FB_CHANNEL_ID)
-      and BUFFER_FB_COUNT > 0
-      and last_buffer_date != today_utc
+      buffer_configured
+      and buffer_scheduled_today < BUFFER_FB_COUNT
+      and not BUFFER_DAILY_LIMIT_HIT
   )
-  buffer_target_count = BUFFER_FB_COUNT if run_buffer_today else 0
+  buffer_target_count = (
+      max(0, BUFFER_FB_COUNT - buffer_scheduled_today)
+      if run_buffer_today
+      else 0
+  )
 
   fb_direct_ok = 0
   buf_fb_ok = 0
@@ -704,7 +793,8 @@ def main() -> None:
     print(
         f"[RUN {run_attempt}/{MAX_RUN_ATTEMPTS}] Need {remaining_direct} Direct"
         f" FB and {remaining_buffer} Buffer FB posts"
-        f" (Buffer last run: {last_buffer_date or 'never'}, today: {today_utc})."
+        f" (Buffer today: {buffer_scheduled_today}/{BUFFER_FB_COUNT} on"
+        f" {today_utc})."
     )
 
     pool_ids: Set[int] = set(posted_ids)
@@ -735,29 +825,37 @@ def main() -> None:
       if status == "ok":
         posted_ids.add(movie["id"])
         fb_direct_ok += 1
-        save_history(posted_ids, last_buffer_date, genre_pages)
+        save_history(
+            posted_ids, last_buffer_date, buffer_scheduled_today, genre_pages
+        )
       elif status == "spam_blocked":
         print("[WARN] Meta spam block persisted; pausing this run attempt.")
         break
       time.sleep(POST_DELAY_SECONDS)
 
     if run_buffer_today and buffer_batch and not BUFFER_DAILY_LIMIT_HIT:
-      last_buffer_date = today_utc
-      save_history(posted_ids, last_buffer_date, genre_pages)
-
       base_time = datetime.now(timezone.utc) + timedelta(
           hours=BUFFER_START_DELAY_HOURS
       )
       for idx, movie in enumerate(buffer_batch):
-        if BUFFER_DAILY_LIMIT_HIT:
+        if (
+            BUFFER_DAILY_LIMIT_HIT
+            or buffer_scheduled_today >= BUFFER_FB_COUNT
+        ):
+          BUFFER_DAILY_LIMIT_HIT = True
           break
         slot_time = base_time + timedelta(
-            hours=(buf_fb_ok + idx) * BUFFER_INTERVAL_HOURS
+            hours=(buffer_scheduled_today + idx) * BUFFER_INTERVAL_HOURS
         )
         if post_to_buffer_facebook(movie, BUFFER_FB_CHANNEL_ID, slot_time):
           posted_ids.add(movie["id"])
           buf_fb_ok += 1
-          save_history(posted_ids, last_buffer_date, genre_pages)
+          buffer_scheduled_today += 1
+          if buffer_scheduled_today >= BUFFER_FB_COUNT:
+            BUFFER_DAILY_LIMIT_HIT = True
+          save_history(
+              posted_ids, last_buffer_date, buffer_scheduled_today, genre_pages
+          )
         time.sleep(POST_DELAY_SECONDS)
 
     if fb_direct_ok >= DIRECT_FB_COUNT and (
@@ -774,10 +872,11 @@ def main() -> None:
       time.sleep(RUN_RETRY_WAIT_SECONDS)
 
   if not run_buffer_today:
-    if last_buffer_date == today_utc:
+    if buffer_scheduled_today >= BUFFER_FB_COUNT:
       print(
-          f"[INFO] Buffer Facebook batch skipped (already scheduled 10 posts"
-          f" today on {today_utc})."
+          f"[INFO] Buffer Facebook batch skipped (already scheduled"
+          f" {buffer_scheduled_today}/{BUFFER_FB_COUNT} posts today on"
+          f" {today_utc})."
       )
     else:
       print(
@@ -785,10 +884,13 @@ def main() -> None:
           " BUFFER_CHANNEL_IDS)."
       )
 
-  save_history(posted_ids, last_buffer_date, genre_pages)
+  save_history(
+      posted_ids, last_buffer_date, buffer_scheduled_today, genre_pages
+  )
   print(
       f"[DONE] Direct FB: {fb_direct_ok}/{DIRECT_FB_COUNT} | "
-      f"Buffer FB: {buf_fb_ok}/{buffer_target_count}"
+      f"Buffer FB this run: {buf_fb_ok} | "
+      f"Buffer FB today: {buffer_scheduled_today}/{BUFFER_FB_COUNT}"
   )
 
   # Exit non-zero if nothing posted so GitHub Actions retry loop triggers
