@@ -64,7 +64,7 @@ PAYPAL_LINK = (
     "https://www.paypal.com/donate?business=lomalianorman@gmail.com&currency_code=USD"
 )
 
-# Movie tags + #followers + Top 10 high-volume social media hashtags
+# Movie tags + #followers + Top 10 high-volume social media hashtags + extra hashtags
 TOP_10_HASHTAGS: List[str] = [
     "#love",
     "#instagood",
@@ -77,9 +77,43 @@ TOP_10_HASHTAGS: List[str] = [
     "#nature",
     "#fitness",
 ]
+EXTRA_HASHTAGS: List[str] = [
+    "#seriesnetflix",
+    "#SeriesFinale",
+    "#seriesbl",
+    "#seriestv",
+    "#series2",
+    "#séries",
+    "#film_jp",
+    "#filmmaking",
+    "#filming",
+    "#filmes",
+    "#filme",
+    "#supernatural",
+    "#sheexplores",
+    "#housedesignsdreamhome",
+    "#housedesigners",
+    "#housedesigninteriordecorating",
+    "#housedesigninspiration",
+    "#housedesignph",
+    "#housedesigns",
+    "#housedesignideas",
+    "#housedesigning",
+    "#FoundFootageFriday",
+    "#housedesign",
+    "#HouseDesignIndia",
+    "#films",
+    "#fypシ゚viralシ",
+    "#fypシ",
+    "#fb",
+    "#trending",
+    "#treandingreels",
+]
 BASE_HASHTAGS: str = (
     "#FilmBox #Movies #TrendingMovies #Cinema #MovieNight #followers "
     + " ".join(TOP_10_HASHTAGS)
+    + " "
+    + " ".join(EXTRA_HASHTAGS)
 )
 
 GENRES: Dict[str, int] = {
@@ -381,8 +415,8 @@ def build_caption(
       f"📖 𝗦𝗧𝗢𝗥𝗬 𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪:\n{movie['overview']}\n\n"
       "🍿 Stream thousands of movies in full HD on FILM BOX!\n"
       f"{comment_line}"
-      f"{BASE_HASHTAGS}"
       f"{links_suffix}"
+      f"\n\n{BASE_HASHTAGS}"
   )
 
 
