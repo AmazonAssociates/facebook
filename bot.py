@@ -64,8 +64,8 @@ PAYPAL_LINK = (
     "https://www.paypal.com/donate?business=lomalianorman@gmail.com&currency_code=USD"
 )
 
-# Movie tags + #followers + Top 10 high-volume social media hashtags + extra hashtags
-TOP_10_HASHTAGS: List[str] = [
+# Strict 30-hashtag limit (10 top volume + 10 viral/reach + 10 movie/series niche)
+TOP_30_HASHTAGS: List[str] = [
     "#love",
     "#instagood",
     "#fashion",
@@ -76,45 +76,28 @@ TOP_10_HASHTAGS: List[str] = [
     "#happy",
     "#nature",
     "#fitness",
-]
-EXTRA_HASHTAGS: List[str] = [
-    "#seriesnetflix",
-    "#SeriesFinale",
-    "#seriesbl",
-    "#seriestv",
-    "#series2",
-    "#séries",
-    "#film_jp",
-    "#filmmaking",
-    "#filming",
-    "#filmes",
-    "#filme",
-    "#supernatural",
-    "#sheexplores",
-    "#housedesignsdreamhome",
-    "#housedesigners",
-    "#housedesigninteriordecorating",
-    "#housedesigninspiration",
-    "#housedesignph",
-    "#housedesigns",
-    "#housedesignideas",
-    "#housedesigning",
-    "#FoundFootageFriday",
-    "#housedesign",
-    "#HouseDesignIndia",
-    "#films",
-    "#fypシ゚viralシ",
-    "#fypシ",
-    "#fb",
+    "#viral",
     "#trending",
-    "#treandingreels",
+    "#fyp",
+    "#explore",
+    "#explorepage",
+    "#followers",
+    "#followback",
+    "#likes",
+    "#video",
+    "#live",
+    "#FilmBox",
+    "#Movies",
+    "#TrendingMovies",
+    "#Cinema",
+    "#MovieNight",
+    "#films",
+    "#filmmaking",
+    "#seriestv",
+    "#seriesnetflix",
+    "#supernatural",
 ]
-BASE_HASHTAGS: str = (
-    "#FilmBox #Movies #TrendingMovies #Cinema #MovieNight #followers "
-    + " ".join(TOP_10_HASHTAGS)
-    + " "
-    + " ".join(EXTRA_HASHTAGS)
-)
+BASE_HASHTAGS: str = " ".join(TOP_30_HASHTAGS)
 
 GENRES: Dict[str, int] = {
     "Action": 28,
