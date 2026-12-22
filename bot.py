@@ -26,10 +26,12 @@ GRAPH_API_VERSION = "v22.0"
 BUFFER_GRAPHQL_URL = "https://api.buffer.com"
 HISTORY_FILE = "posted_movies.json"
 
-# Direct FB runs every 2 hours (12 runs/day * 12 posts = 144 posts/day)
-# Buffer runs ONCE per UTC day (10 posts/day) -> ~154 total posts/day
-DIRECT_FB_COUNT = 500
-BUFFER_FB_COUNT = 10
+# Direct FB runs every 2 hours
+DIRECT_FB_COUNT = 100
+
+# Buffer is currently INACTIVE. Set ENABLE_BUFFER = True and BUFFER_FB_COUNT = 10 to re-enable later.
+ENABLE_BUFFER = False
+BUFFER_FB_COUNT = 0
 
 BUFFER_START_DELAY_HOURS = 1
 BUFFER_INTERVAL_HOURS = 1
@@ -41,28 +43,14 @@ RETRY_BACKOFF_SECONDS = 45
 MAX_RUN_ATTEMPTS = 6
 RUN_RETRY_WAIT_SECONDS = 180
 
-# Official App Links & Platforms
+# Official Links (Film Box, Film Box TV, Facebook Group, WhatsApp VIP, and Blogger only)
 FILM_BOX_TV_LINK = "https://drive.google.com/file/d/15YuI39ccXY4lznuBBGoi5NS_hPfBcvPQ/view?usp=sharing"
 FILM_BOX_LINK = "https://drive.google.com/file/d/1eNO6ClWqPI0ePXBOdURvJ8j4WHaPb9TN/view?usp=sharing"
-SHELF_SORT_LINK = "https://drive.google.com/file/d/1nM02IkAQLLxzpiWlxg-qqOFhQrFsbIrq/view?usp=sharing"
-MEGA_MART_SORT_LINK = "https://drive.google.com/file/d/1kGV2DVJi9TqSXQ6TaficLgYUXZGTUh1i/view?usp=drive_link"
-WORLD_SCRIPTURES_LINK = "https://drive.google.com/file/d/1inBpnvbO881w94TNaZvKNwCCuVQseMu_/view?usp=drive_link"
-WOODSLIDE_LINK = "https://drive.google.com/file/d/1hAD42WUxKGa-JFKp7xVw95GiL3m5oNDw/view?usp=sharing"
-WATCH_EARN_LINK = "https://drive.google.com/file/d/1n1WEie2E5qVi9KOdcI-KBUq44JuS2IIs/view?usp=sharing"
-
+FB_GROUP_LINK = "https://www.facebook.com/share/g/19zsQAbGu7/"
 WHATSAPP_LINK = (
     "https://chat.whatsapp.com/L02vNHjowvW83MLbJVqIwC?s=cl&p=a&mlu=4&ilr=4"
 )
-WHATSAPP_CHANNEL_LINK = (
-    "https://whatsapp.com/channel/0029Vb9dDgtBPzjYQWsyKg0u"
-)
-FB_PAGE_LINK = "https://www.facebook.com/profile.php?id=61595278122419"
-FB_GROUP_LINK = "https://www.facebook.com/share/g/19zsQAbGu7/"
-INSTAGRAM_LINK = "https://www.instagram.com/filmboxseries?exln=cTF0dnRlZXV0MXhm"
 BLOGGER_LINK = "https://filmboxproductions.blogspot.com"
-PAYPAL_LINK = (
-    "https://www.paypal.com/donate?business=lomalianorman@gmail.com&currency_code=USD"
-)
 
 # Strict 30-hashtag limit (10 top volume + 10 viral/reach + 10 movie/series niche)
 TOP_30_HASHTAGS: List[str] = [
@@ -272,57 +260,6 @@ def fetch_category_movie(
   return None
 
 
-def build_other_apk_links_text() -> str:
-  return (
-      "🎮 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
-      "🧠 Challenge your tactical sorting skills in Shelf Sort, an addictive"
-      " puzzle game featuring multiple difficulty modes, strategic shelf"
-      " organization, and immersive brain-teasing fun!\n"
-      f"🚀 Install: {SHELF_SORT_LINK}\n\n"
-      "🛒 𝗠𝗘𝗚𝗔 𝗠𝗔𝗥𝗧 𝗦𝗢𝗥𝗧 - 𝗦𝗨𝗣𝗘𝗥𝗠𝗔𝗥𝗞𝗘𝗧 𝗣𝗨𝗭𝗭𝗟𝗘:\n"
-      "🏪 Master fast-paced retail organization in Mega Mart Sort! Match,"
-      " stack, and clear vibrant supermarket aisles across escalating levels"
-      " designed to sharpen your focus and strategy.\n"
-      f"🚀 Install: {MEGA_MART_SORT_LINK}\n\n"
-      "📖 𝗪𝗢𝗥𝗟𝗗 𝗦𝗖𝗥𝗜𝗣𝗧𝗨𝗥𝗘𝗦 - 𝗠𝗨𝗟𝗧𝗜𝗙𝗔𝗜𝗧𝗛 𝗟𝗜𝗕𝗥𝗔𝗥𝗬:\n"
-      "🕊️ World Scriptures brings sacred texts from world"
-      " religions—including Christianity, Judaism, Islam, and more—into one"
-      " clean digital library for reading, listening, and study. Explore the"
-      " Holy Bible (Old and New Testaments across Modern English, King James"
-      " Version, and Bible in Basic English), the Holy Quran (English Pickthall"
-      " translation and Arabic Uthmani text), and multilingual editions like"
-      " Portuguese (Bíblia Almeida) and French (Bible de l'Épée). Includes"
-      " audio narration, illustrated story cards, instant verse search,"
-      " light/dark modes, and Download All for offline access.\n"
-      f"🚀 Install: {WORLD_SCRIPTURES_LINK}\n\n"
-      "🪵 𝗪𝗢𝗢𝗗𝗦𝗟𝗜𝗗𝗘 - 𝗦𝗟𝗜𝗗𝗜𝗡𝗚 𝗣𝗨𝗭𝗭𝗟𝗘:\n"
-      "🧩 Slide wooden tiles smoothly into place across Classic, Time Attack,"
-      " Move Limit, Word Builder, Blind Memory, Zen, and Daily Puzzle modes on"
-      " 3×3 to 6×6 boards with Easy through Master difficulty, Numbers,"
-      " Letters, Emoji, and Picture tiles (Sunset, Galaxy, Aurora), Undo, Hint,"
-      " and best-move tracking.\n"
-      f"🚀 Install: {WOODSLIDE_LINK}\n\n"
-      "💰 𝗪𝗔𝗧𝗖𝗛 & 𝗘𝗔𝗥𝗡:\n"
-      "✨ Create your account, select your country with full international"
-      " phone support, watch ads to earn rewards, track your balance and"
-      " history, and request withdrawals from a vibrant dashboard.\n"
-      f"🚀 Install: {WATCH_EARN_LINK}"
-  )
-
-
-def build_other_links_comment() -> str:
-  return (
-      f"{build_other_apk_links_text()}\n\n"
-      f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n🔗 {BLOGGER_LINK}\n\n"
-      f"📘 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗣𝗔𝗚𝗘:\n🔗 {FB_PAGE_LINK}\n\n"
-      f"👥 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗚𝗥𝗢𝗨𝗣:\n🔗 {FB_GROUP_LINK}\n\n"
-      f"📸 𝗜𝗡𝗦𝗧𝗔𝗚𝗥𝗔𝗠 (@FILMBOXSERIES):\n🔗 {INSTAGRAM_LINK}\n\n"
-      f"💬 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗩𝗜𝗣 𝗖𝗢𝗠𝗠𝗨𝗡𝗜𝗧𝗬:\n🔗 {WHATSAPP_LINK}\n\n"
-      f"📢 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗖𝗛𝗔𝗡𝗡𝗘𝗟:\n🔗 {WHATSAPP_CHANNEL_LINK}\n\n"
-      f"☕ 𝗦𝗨𝗣𝗣𝗢𝗥𝗧 𝗩𝗜𝗔 𝗣𝗔𝗬𝗣𝗔𝗟:\n🔗 {PAYPAL_LINK}"
-  )
-
-
 def build_film_box_text() -> str:
   return (
       "📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
@@ -346,25 +283,27 @@ def build_film_box_tv_text() -> str:
   )
 
 
-def build_post_links_block() -> str:
-  """On-post links: ONLY APK links, Blogger, and WhatsApp links (Film Box & Film Box TV first)."""
-  blogger_and_whatsapp = (
+def build_community_links_text() -> str:
+  return (
       f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n🔗 {BLOGGER_LINK}\n\n"
-      f"💬 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗩𝗜𝗣 𝗖𝗢𝗠𝗠𝗨𝗡𝗜𝗧𝗬:\n🔗 {WHATSAPP_LINK}\n\n"
-      f"📢 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗖𝗛𝗔𝗡𝗡𝗘𝗟:\n🔗 {WHATSAPP_CHANNEL_LINK}"
+      f"👥 𝗙𝗔𝗖𝗘𝗕𝗢𝗢𝗞 𝗚𝗥𝗢𝗨𝗣:\n🔗 {FB_GROUP_LINK}\n\n"
+      f"💬 𝗪𝗛𝗔𝗧𝗦𝗔𝗣𝗣 𝗩𝗜𝗣 𝗖𝗢𝗠𝗠𝗨𝗡𝗜𝗧𝗬:\n🔗 {WHATSAPP_LINK}"
   )
+
+
+def build_post_links_block() -> str:
+  """On-post links: Film Box, Film Box TV, Blogger, Facebook Group, and WhatsApp VIP."""
   return "\n\n".join([
       build_film_box_text(),
       build_film_box_tv_text(),
-      build_other_apk_links_text(),
-      blogger_and_whatsapp,
+      build_community_links_text(),
   ])
 
 
 def build_comment_sequence() -> List[Tuple[str, str]]:
-  """Comment sequence: Other links first, then Film Box and Film Box TV last."""
+  """Comment sequence: Community links first, then Film Box and Film Box TV last."""
   return [
-      ("Comment 1 (Other Apps & Links)", build_other_links_comment()),
+      ("Comment 1 (Blogger, FB Group & WhatsApp)", build_community_links_text()),
       ("Comment 2 (Film Box)", build_film_box_text()),
       ("Comment 3 (Film Box TV)", build_film_box_tv_text()),
   ]
@@ -382,8 +321,8 @@ def build_caption(
     links_suffix = f"\n\n{build_post_links_block()}"
   else:
     comment_line = (
-        "👇 Official app install links & community channels are in the comments"
-        " below!\n\n"
+        "👇 Official app links, Blogger, Facebook Group & WhatsApp are in the"
+        " comments below!\n\n"
         if include_comment_note
         else ""
     )
@@ -418,8 +357,7 @@ def is_comment_rate_limit(data: Dict[str, Any]) -> bool:
 def attach_links_to_post(
     post_id: str, movie: Dict[str, Any], has_photo: bool = False
 ) -> bool:
-  """Updates the post with APK, WhatsApp, and Blogger links when commenting fails."""
-  global COMMENT_LIMIT_REACHED
+  """Updates the post with Film Box, Film Box TV, Blogger, FB Group, and WhatsApp links when commenting fails or hits rate limits."""
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}"
   updated_text = build_caption(
       movie, include_comment_note=False, inline_links=True
@@ -434,15 +372,14 @@ def attach_links_to_post(
       body = response.json()
       if response.ok:
         print(
-            f"  [OK] Comment failed — APK, WhatsApp & Blogger links added to"
-            f" post {post_id}"
+            f"  [OK] Comment limit/failure — Film Box, Film Box TV, Blogger,"
+            f" FB Group & WhatsApp links added to post {post_id}"
         )
         return True
       if is_comment_rate_limit(body):
-        COMMENT_LIMIT_REACHED = True
         print(
-            f"  [LIMIT] Facebook rate limit hit while updating post {post_id};"
-            " skipping further post edits."
+            f"  [WARN] Post edit rate-limited on {post_id}; future posts will"
+            " include links inline."
         )
         return False
       print(
@@ -551,8 +488,8 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
         print(f"[FB-DIRECT OK] Published '{title}' (Post ID: {target_post_id})")
         if target_post_id and not put_links_on_post:
           time.sleep(2)
-          comment_failed, rate_limited = post_links_comments(target_post_id)
-          if comment_failed and not rate_limited:
+          comment_failed, _ = post_links_comments(target_post_id)
+          if comment_failed:
             attach_links_to_post(target_post_id, movie, has_photo)
         return "ok"
 
@@ -592,7 +529,7 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
 
 def count_buffer_posts_today(channel_id: str, today_utc: str) -> Optional[int]:
   """Returns how many Buffer posts are already scheduled/queued for today_utc, or None if check fails."""
-  if not BUFFER_API_KEY or not channel_id:
+  if not ENABLE_BUFFER or not BUFFER_API_KEY or not channel_id:
     return None
 
   query = """
@@ -647,7 +584,7 @@ def post_to_buffer_facebook(
     movie: Dict[str, Any], channel_id: str, scheduled_for: datetime
 ) -> bool:
   global BUFFER_DAILY_LIMIT_HIT
-  if not BUFFER_API_KEY or not channel_id or BUFFER_DAILY_LIMIT_HIT:
+  if not ENABLE_BUFFER or not BUFFER_API_KEY or not channel_id or BUFFER_DAILY_LIMIT_HIT:
     return False
 
   due_at_iso = scheduled_for.astimezone(timezone.utc).strftime(
@@ -764,7 +701,9 @@ def main() -> None:
     last_buffer_date = today_utc
 
   buffer_configured = (
-      bool(BUFFER_API_KEY and BUFFER_FB_CHANNEL_ID) and BUFFER_FB_COUNT > 0
+      ENABLE_BUFFER
+      and bool(BUFFER_API_KEY and BUFFER_FB_CHANNEL_ID)
+      and BUFFER_FB_COUNT > 0
   )
   if buffer_configured:
     live_buf_count = count_buffer_posts_today(BUFFER_FB_CHANNEL_ID, today_utc)
@@ -780,7 +719,6 @@ def main() -> None:
             f" posts already queued for {today_utc}; skipping Buffer."
         )
 
-  # Buffer runs ONCE per UTC day (10 posts); Direct FB runs on EVERY trigger
   run_buffer_today = (
       buffer_configured
       and buffer_scheduled_today < BUFFER_FB_COUNT
@@ -810,8 +748,7 @@ def main() -> None:
     print(
         f"[RUN {run_attempt}/{MAX_RUN_ATTEMPTS}] Need {remaining_direct} Direct"
         f" FB and {remaining_buffer} Buffer FB posts"
-        f" (Buffer today: {buffer_scheduled_today}/{BUFFER_FB_COUNT} on"
-        f" {today_utc})."
+        f" (Buffer active: {ENABLE_BUFFER})."
     )
 
     pool_ids: Set[int] = set(posted_ids)
@@ -876,7 +813,7 @@ def main() -> None:
         time.sleep(POST_DELAY_SECONDS)
 
     if fb_direct_ok >= DIRECT_FB_COUNT and (
-        buf_fb_ok >= buffer_target_count or BUFFER_DAILY_LIMIT_HIT
+        not run_buffer_today or buf_fb_ok >= buffer_target_count or BUFFER_DAILY_LIMIT_HIT
     ):
       break
 
@@ -888,7 +825,9 @@ def main() -> None:
       )
       time.sleep(RUN_RETRY_WAIT_SECONDS)
 
-  if not run_buffer_today:
+  if not ENABLE_BUFFER:
+    print("[INFO] Buffer Facebook batch skipped (ENABLE_BUFFER = False).")
+  elif not run_buffer_today:
     if buffer_scheduled_today >= BUFFER_FB_COUNT:
       print(
           f"[INFO] Buffer Facebook batch skipped (already scheduled"
