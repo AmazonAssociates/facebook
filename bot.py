@@ -301,11 +301,11 @@ def build_post_links_block() -> str:
 
 
 def build_comment_sequence() -> List[Tuple[str, str]]:
-  """Comment sequence: Community links first, then Film Box and Film Box TV last."""
+  """Posted bottom-to-top so Facebook displays: Film Box (top) -> Film Box TV -> Community links (bottom)."""
   return [
       ("Comment 1 (Blogger, FB Group & WhatsApp)", build_community_links_text()),
-      ("Comment 2 (Film Box)", build_film_box_text()),
-      ("Comment 3 (Film Box TV)", build_film_box_tv_text()),
+      ("Comment 2 (Film Box TV)", build_film_box_tv_text()),
+      ("Comment 3 (Film Box)", build_film_box_text()),
   ]
 
 
