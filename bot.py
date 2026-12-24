@@ -47,9 +47,10 @@ RETRY_BACKOFF_SECONDS = 10
 MAX_RUN_ATTEMPTS = 1
 RUN_RETRY_WAIT_SECONDS = 15
 
-# Official Links (Film Box, Film Box TV, Facebook Group, WhatsApp VIP, and Blogger only)
+# Official Links (Film Box, Film Box TV, World TV, Facebook Group, WhatsApp VIP, and Blogger only)
 FILM_BOX_TV_LINK = "https://drive.google.com/file/d/15YuI39ccXY4lznuBBGoi5NS_hPfBcvPQ/view?usp=sharing"
 FILM_BOX_LINK = "https://drive.google.com/file/d/1eNO6ClWqPI0ePXBOdURvJ8j4WHaPb9TN/view?usp=sharing"
+WORLD_TV_LINK = "https://drive.google.com/file/d/1xb7cPkyD5LM76vZ_bIiR8kssZOECgw50/view?usp=sharing"
 FB_GROUP_LINK = os.getenv(
     "FB_GROUP_LINK", "https://www.facebook.com/share/g/19zsQAbGu7/"
 )
@@ -271,6 +272,21 @@ def build_film_box_tv_text() -> str:
   )
 
 
+def build_world_tv_text() -> str:
+  return (
+      "🌍 𝗪𝗢𝗥𝗟𝗗 𝗧𝗩 - 𝗟𝗜𝗩𝗘 𝗧𝗩, 𝗥𝗔𝗗𝗜𝗢, 𝗠𝗢𝗩𝗜𝗘𝗦 & 𝟯𝗗 𝗠𝗔𝗣𝗦:\n"
+      "📺 Watch 6,489+ live TV channels from every country worldwide—News,"
+      " Kids, Religious, Education, Business, Culture, Science, Weather,"
+      " Parliament, Music, Travel, Cooking, Lifestyle, Outdoor, Cars, Family,"
+      " Shopping & more! Includes Movies, global Radio, Favourites, Data Saver,"
+      " and custom M3U playlist uploads.\n"
+      "🗺️ Explore the Earth on interactive 3D & Satellite maps: ✨ Teleport to"
+      " any city, track 🛰️ live satellites & Starlink, 🧑‍🚀 Space Station,"
+      " ✈️ live aircraft, 🚁 Drone mode & 📻 Radio on the map!\n"
+      f"🚀 Install: {WORLD_TV_LINK}"
+  )
+
+
 def build_community_links_text() -> str:
   return (
       f"🌐 𝗕𝗟𝗢𝗚𝗚𝗘𝗥 𝗪𝗘𝗕𝗦𝗜𝗧𝗘:\n🔗 {BLOGGER_LINK}\n\n"
@@ -280,20 +296,22 @@ def build_community_links_text() -> str:
 
 
 def build_post_links_block() -> str:
-  """On-post links: Film Box, Film Box TV, Blogger, Facebook Group, and WhatsApp VIP."""
+  """On-post fallback links (vice versa to comments): Film Box -> Film Box TV -> World TV -> Community."""
   return "\n\n".join([
       build_film_box_text(),
       build_film_box_tv_text(),
+      build_world_tv_text(),
       build_community_links_text(),
   ])
 
 
 def build_comment_sequence() -> List[Tuple[str, str]]:
-  """Posted top-to-bottom to match Facebook's oldest-first comment order."""
+  """Comments order: Community -> World TV -> Film Box TV -> Film Box."""
   return [
-      ("Comment 1 (Film Box)", build_film_box_text()),
-      ("Comment 2 (Film Box TV)", build_film_box_tv_text()),
-      ("Comment 3 (Blogger, FB Group & WhatsApp)", build_community_links_text()),
+      ("Comment 1 (Blogger, FB Group & WhatsApp)", build_community_links_text()),
+      ("Comment 2 (World TV)", build_world_tv_text()),
+      ("Comment 3 (Film Box TV)", build_film_box_tv_text()),
+      ("Comment 4 (Film Box)", build_film_box_text()),
   ]
 
 
@@ -309,8 +327,8 @@ def build_caption(
     links_suffix = f"\n\n{build_post_links_block()}"
   else:
     comment_line = (
-        "👇 Official app links, Blogger, Facebook Group & WhatsApp are in the"
-        " comments below!\n\n"
+        "👇 Official app links (Film Box, Film Box TV & World TV), Blogger,"
+        " Facebook Group & WhatsApp are in the comments below!\n\n"
         if include_comment_note
         else ""
     )
@@ -360,8 +378,8 @@ def attach_links_to_post(
       body = response.json()
       if response.ok:
         print(
-            f"  [OK] Comment limit/failure — Film Box, Film Box TV, Blogger,"
-            f" FB Group & WhatsApp links added to post {post_id}"
+            f"  [OK] Comment limit/failure — Film Box, Film Box TV, World TV,"
+            f" Blogger, FB Group & WhatsApp links added to post {post_id}"
         )
         return True
       if is_comment_rate_limit(body):
@@ -423,7 +441,7 @@ def post_single_comment(
 
 
 def post_links_comments(post_id: str) -> Tuple[bool, bool]:
-  """Attempts the 3 comments with a 1s gap so oldest-first order is guaranteed. Returns (any_failed, rate_limited)."""
+  """Attempts the 4 comments with a 1s gap. Returns (any_failed, rate_limited)."""
   comments = build_comment_sequence()
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
