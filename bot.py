@@ -47,10 +47,10 @@ RETRY_BACKOFF_SECONDS = 10
 MAX_RUN_ATTEMPTS = 1
 RUN_RETRY_WAIT_SECONDS = 15
 
-# Official Links (Film Box, Film Box TV, World TV, Facebook Group, WhatsApp VIP, and Blogger only)
+# Official Links (Film Box, Film Box TV, MOVIE ONE APP, Facebook Group, WhatsApp VIP, and Blogger only)
 FILM_BOX_TV_LINK = "https://drive.google.com/file/d/15YuI39ccXY4lznuBBGoi5NS_hPfBcvPQ/view?usp=sharing"
 FILM_BOX_LINK = "https://drive.google.com/file/d/1eNO6ClWqPI0ePXBOdURvJ8j4WHaPb9TN/view?usp=sharing"
-WORLD_TV_LINK = "https://drive.google.com/file/d/1xb7cPkyD5LM76vZ_bIiR8kssZOECgw50/view?usp=sharing"
+MOVIE_ONE_APP_LINK = "https://drive.google.com/file/d/1xb7cPkyD5LM76vZ_bIiR8kssZOECgw50/view?usp=sharing"
 FB_GROUP_LINK = os.getenv(
     "FB_GROUP_LINK", "https://www.facebook.com/share/g/19zsQAbGu7/"
 )
@@ -272,9 +272,9 @@ def build_film_box_tv_text() -> str:
   )
 
 
-def build_world_tv_text() -> str:
+def build_movie_one_app_text() -> str:
   return (
-      "🌍 𝗪𝗢𝗥𝗟𝗗 𝗧𝗩 - 𝗟𝗜𝗩𝗘 𝗧𝗩, 𝗥𝗔𝗗𝗜𝗢, 𝗠𝗢𝗩𝗜𝗘𝗦 & 𝟯𝗗 𝗠𝗔𝗣𝗦:\n"
+      "🌍 𝗠𝗢𝗩𝗜𝗘 𝗢𝗡𝗘 𝗔𝗣𝗣 - 𝗟𝗜𝗩𝗘 𝗧𝗩, 𝗥𝗔𝗗𝗜𝗢, 𝗠𝗢𝗩𝗜𝗘𝗦 & 𝟯𝗗 𝗠𝗔𝗣𝗦:\n"
       "📺 Watch 6,489+ live TV channels from every country worldwide—News,"
       " Kids, Religious, Education, Business, Culture, Science, Weather,"
       " Parliament, Music, Travel, Cooking, Lifestyle, Outdoor, Cars, Family,"
@@ -283,7 +283,7 @@ def build_world_tv_text() -> str:
       "🗺️ Explore the Earth on interactive 3D & Satellite maps: ✨ Teleport to"
       " any city, track 🛰️ live satellites & Starlink, 🧑‍🚀 Space Station,"
       " ✈️ live aircraft, 🚁 Drone mode & 📻 Radio on the map!\n"
-      f"🚀 Install: {WORLD_TV_LINK}"
+      f"🚀 Install: {MOVIE_ONE_APP_LINK}"
   )
 
 
@@ -296,20 +296,20 @@ def build_community_links_text() -> str:
 
 
 def build_post_links_block() -> str:
-  """On-post fallback links (vice versa to comments): Film Box -> Film Box TV -> World TV -> Community."""
+  """On-post fallback links (vice versa to comments): Film Box -> Film Box TV -> MOVIE ONE APP -> Community."""
   return "\n\n".join([
       build_film_box_text(),
       build_film_box_tv_text(),
-      build_world_tv_text(),
+      build_movie_one_app_text(),
       build_community_links_text(),
   ])
 
 
 def build_comment_sequence() -> List[Tuple[str, str]]:
-  """Comments order: Community -> World TV -> Film Box TV -> Film Box."""
+  """Comments order: Community -> MOVIE ONE APP -> Film Box TV -> Film Box."""
   return [
       ("Comment 1 (Blogger, FB Group & WhatsApp)", build_community_links_text()),
-      ("Comment 2 (World TV)", build_world_tv_text()),
+      ("Comment 2 (MOVIE ONE APP)", build_movie_one_app_text()),
       ("Comment 3 (Film Box TV)", build_film_box_tv_text()),
       ("Comment 4 (Film Box)", build_film_box_text()),
   ]
@@ -327,7 +327,7 @@ def build_caption(
     links_suffix = f"\n\n{build_post_links_block()}"
   else:
     comment_line = (
-        "👇 Official app links (Film Box, Film Box TV & World TV), Blogger,"
+        "👇 Official app links (Film Box, Film Box TV & MOVIE ONE APP), Blogger,"
         " Facebook Group & WhatsApp are in the comments below!\n\n"
         if include_comment_note
         else ""
@@ -378,7 +378,7 @@ def attach_links_to_post(
       body = response.json()
       if response.ok:
         print(
-            f"  [OK] Comment limit/failure — Film Box, Film Box TV, World TV,"
+            f"  [OK] Comment limit/failure — Film Box, Film Box TV, MOVIE ONE APP,"
             f" Blogger, FB Group & WhatsApp links added to post {post_id}"
         )
         return True
