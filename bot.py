@@ -41,7 +41,7 @@ BUFFER_FB_COUNT = 0
 POST_APPS_EACH_RUN = os.getenv("POST_APPS_EACH_RUN", "true").lower() == "true"
 ASSETS_BASE_URL = os.getenv(
     "ASSETS_BASE_URL",
-    "https://raw.githubusercontent.com/AmazonAssociates/facebook/main/assets",
+    "https://raw.githubusercontent.com/AmazonAssociates/facebook/main",
 ).rstrip("/")
 
 BUFFER_START_DELAY_HOURS = 1
