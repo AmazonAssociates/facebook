@@ -33,9 +33,16 @@ GRAPH_API_VERSION = "v27.0"
 BUFFER_GRAPHQL_URL = "https://api.buffer.com"
 HISTORY_FILE = "posted_movies.json"
 
-# 20 posts per trigger (every 2 hours)
+# 20 movie posts per trigger (every 2 hours)
 DIRECT_FB_COUNT = int(os.getenv("DIRECT_FB_COUNT", "20"))
 BUFFER_FB_COUNT = 0
+
+# Dedicated multi-image app posts on every run
+POST_APPS_EACH_RUN = os.getenv("POST_APPS_EACH_RUN", "true").lower() == "true"
+ASSETS_BASE_URL = os.getenv(
+    "ASSETS_BASE_URL",
+    "https://raw.githubusercontent.com/Eagleworrior/YOUR_REPO/main/assets",
+).rstrip("/")
 
 BUFFER_START_DELAY_HOURS = 1
 BUFFER_INTERVAL_HOURS = 1
@@ -47,10 +54,14 @@ RETRY_BACKOFF_SECONDS = 10
 MAX_RUN_ATTEMPTS = 1
 RUN_RETRY_WAIT_SECONDS = 15
 
-# Official Links (Film Box, Film Box TV, MOVIE ONE APP, Facebook Group, WhatsApp VIP, and Blogger only)
+# Official Links
 FILM_BOX_TV_LINK = "https://drive.google.com/file/d/15YuI39ccXY4lznuBBGoi5NS_hPfBcvPQ/view?usp=sharing"
 FILM_BOX_LINK = "https://drive.google.com/file/d/1eNO6ClWqPI0ePXBOdURvJ8j4WHaPb9TN/view?usp=sharing"
 MOVIE_ONE_APP_LINK = "https://drive.google.com/file/d/1xb7cPkyD5LM76vZ_bIiR8kssZOECgw50/view?usp=sharing"
+SHELF_SORT_LINK = "https://drive.google.com/file/d/1nM02IkAQLLxzpiWlxg-qqOFhQrFsbIrq/view?usp=sharing"
+WOODSLIDE_PUZZLE_LINK = "https://drive.google.com/file/d/1hAD42WUxKGa-JFKp7xVw95GiL3m5oNDw/view?usp=sharing"
+MEGA_MART_SORT_LINK = "https://drive.google.com/file/d/1kGV2DVJi9TqSXQ6TaficLgYUXZGTUh1i/view?usp=sharing"
+
 FB_GROUP_LINK = os.getenv(
     "FB_GROUP_LINK", "https://www.facebook.com/share/g/19zsQAbGu7/"
 )
@@ -90,6 +101,10 @@ GENRES: Dict[str, int] = {
 # Tracks whether Facebook's comment rate limit (368 / 1390008) has been reached
 COMMENT_LIMIT_REACHED = False
 BUFFER_DAILY_LIMIT_HIT = False
+
+
+def asset_url(filename: str) -> str:
+  return f"{ASSETS_BASE_URL}/{filename}"
 
 
 def load_history() -> Tuple[Set[int], str, int, Dict[str, int]]:
@@ -249,6 +264,35 @@ def fetch_category_movie(
   return None
 
 
+def build_shelf_sort_text() -> str:
+  return (
+      "🛒 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗦𝗔𝗧𝗜𝗦𝗙𝗬𝗜𝗡𝗚 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
+      "🧩 Match, organize, and clear colorful items across packed shelves!"
+      " Smooth controls, relaxing gameplay, and addictive levels built to test"
+      " your speed and focus.\n"
+      f"🚀 Install: {SHELF_SORT_LINK}"
+  )
+
+
+def build_woodslide_puzzle_text() -> str:
+  return (
+      "🪵 𝗪𝗢𝗢𝗗𝗦𝗟𝗜𝗗𝗘 𝗣𝗨𝗭𝗭𝗟𝗘 - 𝗖𝗟𝗔𝗦𝗦𝗜𝗖 𝗕𝗟𝗢𝗖𝗞 𝗖𝗛𝗔𝗟𝗟𝗘𝗡𝗚𝗘:\n"
+      "🧠 Slide wooden blocks, clear complete rows, and sharpen your mind with"
+      " clean visuals and rewarding combos—perfect for quick offline breaks or"
+      " long puzzle sessions.\n"
+      f"🚀 Install: {WOODSLIDE_PUZZLE_LINK}"
+  )
+
+
+def build_mega_mart_sort_text() -> str:
+  return (
+      "🏪 𝗠𝗘𝗚𝗔 𝗠𝗔𝗥𝗧 𝗦𝗢𝗥𝗧 - 𝗦𝗨𝗣𝗘𝗥𝗠𝗔𝗥𝗞𝗘𝗧 𝗦𝗢𝗥𝗧𝗜𝗡𝗚 𝗙𝗨𝗡:\n"
+      "🛍️ Sort snacks, drinks, and everyday goods into matching sets before the"
+      " clock runs out! Fast, vibrant, and packed with fun levels to beat.\n"
+      f"🚀 Install: {MEGA_MART_SORT_LINK}"
+  )
+
+
 def build_film_box_text() -> str:
   return (
       "📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
@@ -295,9 +339,72 @@ def build_community_links_text() -> str:
   )
 
 
+def get_app_posts() -> List[Dict[str, Any]]:
+  """Dedicated app posts with all screenshot filenames (served from ASSETS_BASE_URL)."""
+  return [
+      {
+          "name": "Shelf Sort",
+          "text": build_shelf_sort_text(),
+          "images": ["sh1.png", "sh2.png"],
+          "hashtags": (
+              "#ShelfSort #PuzzleGame #AndroidGames #MobileGaming #viral"
+              " #trending"
+          ),
+      },
+      {
+          "name": "MOVIE ONE APP",
+          "text": build_movie_one_app_text(),
+          "images": ["move1.png", "move2.png", "move3.png"],
+          "hashtags": (
+              "#MovieOne #LiveTV #Movies #WorldRadio #AndroidApp #viral"
+              " #trending"
+          ),
+      },
+      {
+          "name": "Film Box TV",
+          "text": build_film_box_tv_text(),
+          "images": ["tv1.png", "tv2.png", "tv3.png"],
+          "hashtags": (
+              "#FilmBoxTV #LiveFootball #LiveTV #WorldRadio #AndroidApp #viral"
+              " #trending"
+          ),
+      },
+      {
+          "name": "Woodslide Puzzle",
+          "text": build_woodslide_puzzle_text(),
+          "images": ["wood1.png", "wood2.png", "wood3.png"],
+          "hashtags": (
+              "#WoodslidePuzzle #BlockPuzzle #OfflineGames #AndroidGames #viral"
+              " #trending"
+          ),
+      },
+      {
+          "name": "Mega Mart Sort",
+          "text": build_mega_mart_sort_text(),
+          "images": ["mega1.png", "mega2.png", "mega3.png", "mega4.png"],
+          "hashtags": (
+              "#MegaMartSort #SortingGame #PuzzleGame #AndroidGames #viral"
+              " #trending"
+          ),
+      },
+      {
+          "name": "Film Box",
+          "text": build_film_box_text(),
+          "images": [],
+          "hashtags": (
+              "#FilmBox #Movies #Streaming #MovieNight #AndroidApp #viral"
+              " #trending"
+          ),
+      },
+  ]
+
+
 def build_post_links_block() -> str:
-  """On-post fallback links (vice versa to comments): Film Box -> Film Box TV -> MOVIE ONE APP -> Community."""
+  """On-post fallback links."""
   return "\n\n".join([
+      build_shelf_sort_text(),
+      build_woodslide_puzzle_text(),
+      build_mega_mart_sort_text(),
       build_film_box_text(),
       build_film_box_tv_text(),
       build_movie_one_app_text(),
@@ -306,12 +413,15 @@ def build_post_links_block() -> str:
 
 
 def build_comment_sequence() -> List[Tuple[str, str]]:
-  """Comments order: Community -> MOVIE ONE APP -> Film Box TV -> Film Box."""
+  """Comment order on movie posts."""
   return [
       ("Comment 1 (Blogger, FB Group & WhatsApp)", build_community_links_text()),
-      ("Comment 2 (MOVIE ONE APP)", build_movie_one_app_text()),
-      ("Comment 3 (Film Box TV)", build_film_box_tv_text()),
-      ("Comment 4 (Film Box)", build_film_box_text()),
+      ("Comment 2 (Shelf Sort)", build_shelf_sort_text()),
+      ("Comment 3 (Woodslide Puzzle)", build_woodslide_puzzle_text()),
+      ("Comment 4 (Mega Mart Sort)", build_mega_mart_sort_text()),
+      ("Comment 5 (MOVIE ONE APP)", build_movie_one_app_text()),
+      ("Comment 6 (Film Box TV)", build_film_box_tv_text()),
+      ("Comment 7 (Film Box)", build_film_box_text()),
   ]
 
 
@@ -327,8 +437,9 @@ def build_caption(
     links_suffix = f"\n\n{build_post_links_block()}"
   else:
     comment_line = (
-        "👇 Official app links (Film Box, Film Box TV & MOVIE ONE APP), Blogger,"
-        " Facebook Group & WhatsApp are in the comments below!\n\n"
+        "👇 Official app links (Shelf Sort, Woodslide Puzzle, Mega Mart Sort,"
+        " Film Box, Film Box TV & MOVIE ONE APP), Blogger, Facebook Group &"
+        " WhatsApp are in the comments below!\n\n"
         if include_comment_note
         else ""
     )
@@ -378,8 +489,8 @@ def attach_links_to_post(
       body = response.json()
       if response.ok:
         print(
-            f"  [OK] Comment limit/failure — Film Box, Film Box TV, MOVIE ONE APP,"
-            f" Blogger, FB Group & WhatsApp links added to post {post_id}"
+            "  [OK] Comment limit/failure — all app & community links added to"
+            f" post {post_id}"
         )
         return True
       if is_comment_rate_limit(body):
@@ -441,7 +552,7 @@ def post_single_comment(
 
 
 def post_links_comments(post_id: str) -> Tuple[bool, bool]:
-  """Attempts the 4 comments with a 1s gap. Returns (any_failed, rate_limited)."""
+  """Attempts all comments with a 1s gap. Returns (any_failed, rate_limited)."""
   comments = build_comment_sequence()
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
@@ -453,6 +564,88 @@ def post_links_comments(post_id: str) -> Tuple[bool, bool]:
       print(f"  [WARN] {label} failed on {post_id}; switching to post fallback.")
       return True, False
   return False, False
+
+
+def upload_unpublished_photo(image_url: str) -> Optional[str]:
+  """Uploads a photo as unpublished so multiple images can be attached to one post."""
+  endpoint = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{FB_PAGE_ID}/photos"
+  payload = {
+      "url": image_url,
+      "published": "false",
+      "access_token": FB_PAGE_ACCESS_TOKEN,
+  }
+  try:
+    response = requests.post(endpoint, data=payload, timeout=REQUEST_TIMEOUT)
+    body = response.json()
+    if response.ok and body.get("id"):
+      return str(body["id"])
+    print(f"  [WARN] Unpublished photo upload failed for {image_url}: {body}")
+  except requests.RequestException as exc:
+    print(f"  [WARN] Error uploading unpublished photo {image_url}: {exc}")
+  return None
+
+
+def post_app_to_facebook(app: Dict[str, Any]) -> str:
+  """Publishes a single app post with all of its screenshots attached."""
+  name = app["name"]
+  message = (
+      f"{app['text']}\n\n"
+      f"{build_community_links_text()}\n\n"
+      f"{app['hashtags']}"
+  )
+  image_files: List[str] = app.get("images") or []
+  attached_media: List[Dict[str, str]] = []
+
+  for filename in image_files:
+    img_url = asset_url(filename)
+    media_fbid = upload_unpublished_photo(img_url)
+    if media_fbid:
+      attached_media.append({"media_fbid": media_fbid})
+
+  endpoint = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{FB_PAGE_ID}/feed"
+  payload: Dict[str, Any] = {
+      "message": message,
+      "access_token": FB_PAGE_ACCESS_TOKEN,
+  }
+  for idx, item in enumerate(attached_media):
+    payload[f"attached_media[{idx}]"] = json.dumps(item)
+
+  for attempt in range(1, MAX_ITEM_RETRIES + 1):
+    try:
+      response = requests.post(endpoint, data=payload, timeout=REQUEST_TIMEOUT)
+      data = response.json()
+      if response.ok:
+        target_post_id = data.get("id") or data.get("post_id")
+        print(
+            f"[APP OK] Published '{name}' with {len(attached_media)} image(s)"
+            f" (Post ID: {target_post_id})"
+        )
+        return "ok"
+
+      err_obj = data.get("error") or {}
+      err_code = err_obj.get("code")
+      print(
+          f"[APP ERR] Attempt {attempt}/{MAX_ITEM_RETRIES} rejected '{name}':"
+          f" {data}"
+      )
+      if err_code == 100 and err_obj.get("error_subcode") == 33:
+        return "fatal_perm"
+      if err_code in (200, 240):
+        return "fatal_perm"
+      if err_code == 368:
+        return "spam_blocked"
+      if err_code == 190:
+        print("[FATAL] FB_PAGE_ACCESS_TOKEN is invalid or expired.")
+        sys.exit(1)
+    except requests.RequestException as exc:
+      print(
+          f"[APP ERR] Attempt {attempt}/{MAX_ITEM_RETRIES} network error for"
+          f" '{name}': {exc}"
+      )
+    if attempt < MAX_ITEM_RETRIES:
+      time.sleep(RETRY_BACKOFF_SECONDS * attempt)
+
+  return "error"
 
 
 def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
@@ -734,9 +927,24 @@ def main() -> None:
   )
 
   fb_direct_ok = 0
+  app_posts_ok = 0
   buf_fb_ok = 0
   abort_run = False
 
+  # 1. Dedicated app posts with all screenshots on every run
+  if POST_APPS_EACH_RUN:
+    apps = get_app_posts()
+    print(f"[APPS] Publishing {len(apps)} dedicated app posts...")
+    for app in apps:
+      status = post_app_to_facebook(app)
+      if status == "ok":
+        app_posts_ok += 1
+      elif status in ("fatal_perm", "spam_blocked"):
+        abort_run = True
+        break
+      time.sleep(POST_DELAY_SECONDS)
+
+  # 2. Movie posts batch
   for run_attempt in range(1, MAX_RUN_ATTEMPTS + 1):
     remaining_direct = max(0, DIRECT_FB_COUNT - fb_direct_ok)
     if remaining_direct == 0 or abort_run:
@@ -744,7 +952,7 @@ def main() -> None:
 
     print(
         f"[RUN {run_attempt}/{MAX_RUN_ATTEMPTS}] Streaming up to"
-        f" {remaining_direct} Direct FB posts..."
+        f" {remaining_direct} Direct FB movie posts..."
     )
 
     pool_ids: Set[int] = set(posted_ids)
@@ -808,12 +1016,13 @@ def main() -> None:
       posted_ids, last_buffer_date, buffer_scheduled_today, genre_pages
   )
   print(
-      f"[DONE] Direct FB: {fb_direct_ok}/{DIRECT_FB_COUNT} | "
+      f"[DONE] App posts: {app_posts_ok} | "
+      f"Direct FB movies: {fb_direct_ok}/{DIRECT_FB_COUNT} | "
       f"Buffer FB this run: {buf_fb_ok} | "
       f"Buffer FB today: {buffer_scheduled_today}/{BUFFER_FB_COUNT}"
   )
 
-  if fb_direct_ok == 0 and buf_fb_ok == 0:
+  if fb_direct_ok == 0 and app_posts_ok == 0 and buf_fb_ok == 0:
     sys.exit(1)
 
 
