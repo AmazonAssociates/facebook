@@ -41,7 +41,7 @@ BUFFER_FB_COUNT = 0
 POST_APPS_EACH_RUN = os.getenv("POST_APPS_EACH_RUN", "true").lower() == "true"
 ASSETS_BASE_URL = os.getenv(
     "ASSETS_BASE_URL",
-    "https://raw.githubusercontent.com/Eagleworrior/YOUR_REPO/main/assets",
+    "https://raw.githubusercontent.com/AmazonAssociates/facebook/main/assets",
 ).rstrip("/")
 
 BUFFER_START_DELAY_HOURS = 1
@@ -270,7 +270,7 @@ def build_shelf_sort_text() -> str:
       "🧩 Match, organize, and clear colorful items across packed shelves!"
       " Smooth controls, relaxing gameplay, and addictive levels built to test"
       " your speed and focus.\n"
-      f"🚀 Install: {SHELF_SORT_LINK}"
+      f"🚀 Install Shelf Sort: {SHELF_SORT_LINK}"
   )
 
 
@@ -280,7 +280,7 @@ def build_woodslide_puzzle_text() -> str:
       "🧠 Slide wooden blocks, clear complete rows, and sharpen your mind with"
       " clean visuals and rewarding combos—perfect for quick offline breaks or"
       " long puzzle sessions.\n"
-      f"🚀 Install: {WOODSLIDE_PUZZLE_LINK}"
+      f"🚀 Install Woodslide Puzzle: {WOODSLIDE_PUZZLE_LINK}"
   )
 
 
@@ -289,7 +289,7 @@ def build_mega_mart_sort_text() -> str:
       "🏪 𝗠𝗘𝗚𝗔 𝗠𝗔𝗥𝗧 𝗦𝗢𝗥𝗧 - 𝗦𝗨𝗣𝗘𝗥𝗠𝗔𝗥𝗞𝗘𝗧 𝗦𝗢𝗥𝗧𝗜𝗡𝗚 𝗙𝗨𝗡:\n"
       "🛍️ Sort snacks, drinks, and everyday goods into matching sets before the"
       " clock runs out! Fast, vibrant, and packed with fun levels to beat.\n"
-      f"🚀 Install: {MEGA_MART_SORT_LINK}"
+      f"🚀 Install Mega Mart Sort: {MEGA_MART_SORT_LINK}"
   )
 
 
@@ -299,7 +299,7 @@ def build_film_box_text() -> str:
       "🎬 Watch movies and series on the go with the official FILM BOX Android"
       " app—smooth streaming, quick browsing, and instant entertainment"
       " anytime.\n"
-      f"🚀 Install: {FILM_BOX_LINK}"
+      f"🚀 Install Film Box: {FILM_BOX_LINK}"
   )
 
 
@@ -312,7 +312,7 @@ def build_film_box_tv_text() -> str:
       " of thousands of live radio stations from every corner of the world—all"
       " with crystal-clear streaming, fast channel switching, and instant"
       " access anytime, anywhere.\n"
-      f"🚀 Install: {FILM_BOX_TV_LINK}"
+      f"🚀 Install Film Box TV: {FILM_BOX_TV_LINK}"
   )
 
 
@@ -327,7 +327,7 @@ def build_movie_one_app_text() -> str:
       "🗺️ Explore the Earth on interactive 3D & Satellite maps: ✨ Teleport to"
       " any city, track 🛰️ live satellites & Starlink, 🧑‍🚀 Space Station,"
       " ✈️ live aircraft, 🚁 Drone mode & 📻 Radio on the map!\n"
-      f"🚀 Install: {MOVIE_ONE_APP_LINK}"
+      f"🚀 Install MOVIE ONE APP: {MOVIE_ONE_APP_LINK}"
   )
 
 
@@ -399,46 +399,84 @@ def get_app_posts() -> List[Dict[str, Any]]:
   ]
 
 
-def build_post_links_block() -> str:
-  """On-post fallback links."""
-  return "\n\n".join([
-      build_shelf_sort_text(),
-      build_woodslide_puzzle_text(),
-      build_mega_mart_sort_text(),
-      build_film_box_text(),
-      build_film_box_tv_text(),
-      build_movie_one_app_text(),
-      build_community_links_text(),
-  ])
-
-
-def build_comment_sequence() -> List[Tuple[str, str]]:
-  """Comment order on movie posts."""
+def get_app_groups() -> List[Dict[str, Any]]:
+  """3 groups that pair 1 media/TV app with 1 game so every movie post stays relevant."""
   return [
-      ("Comment 1 (Blogger, FB Group & WhatsApp)", build_community_links_text()),
-      ("Comment 2 (Shelf Sort)", build_shelf_sort_text()),
-      ("Comment 3 (Woodslide Puzzle)", build_woodslide_puzzle_text()),
-      ("Comment 4 (Mega Mart Sort)", build_mega_mart_sort_text()),
-      ("Comment 5 (MOVIE ONE APP)", build_movie_one_app_text()),
-      ("Comment 6 (Film Box TV)", build_film_box_tv_text()),
-      ("Comment 7 (Film Box)", build_film_box_text()),
+      {
+          "promo_line": (
+              "🍿 Watch on Film Box or play Shelf Sort — featured downloads on"
+              " this post!"
+          ),
+          "apps": [
+              ("Film Box", build_film_box_text()),
+              ("Shelf Sort", build_shelf_sort_text()),
+          ],
+      },
+      {
+          "promo_line": (
+              "📺 Catch live TV & football on Film Box TV or test your focus"
+              " with Woodslide Puzzle!"
+          ),
+          "apps": [
+              ("Film Box TV", build_film_box_tv_text()),
+              ("Woodslide Puzzle", build_woodslide_puzzle_text()),
+          ],
+      },
+      {
+          "promo_line": (
+              "🌍 Explore MOVIE ONE APP or sort shelves in Mega Mart Sort —"
+              " featured downloads on this post!"
+          ),
+          "apps": [
+              ("MOVIE ONE APP", build_movie_one_app_text()),
+              ("Mega Mart Sort", build_mega_mart_sort_text()),
+          ],
+      },
   ]
+
+
+def build_post_links_block(group_idx: int) -> str:
+  """On-post fallback links for the assigned 2-app group + community links."""
+  groups = get_app_groups()
+  selected = groups[group_idx % len(groups)]["apps"]
+  return "\n\n".join(
+      [text for _, text in selected] + [build_community_links_text()]
+  )
+
+
+def build_comment_sequence(group_idx: int) -> List[Tuple[str, str]]:
+  """Comments for the assigned 2-app group + community links (3 comments total)."""
+  groups = get_app_groups()
+  selected = groups[group_idx % len(groups)]["apps"]
+  comments = [(
+      "Comment 1 (Blogger, FB Group & WhatsApp)",
+      build_community_links_text(),
+  )]
+  for i, (app_name, app_text) in enumerate(selected, start=2):
+    comments.append((f"Comment {i} ({app_name})", app_text))
+  return comments
 
 
 def build_caption(
     movie: Dict[str, Any],
     include_comment_note: bool = True,
     inline_links: bool = False,
+    group_idx: int = 0,
 ) -> str:
+  groups = get_app_groups()
+  group = groups[group_idx % len(groups)]
+  app_names = " & ".join(name for name, _ in group["apps"])
+  promo_line = group["promo_line"]
+
   runtime_str = f"{movie['runtime']} mins" if movie["runtime"] else "Feature Film"
   tagline_str = f'"{movie["tagline"]}"\n\n' if movie["tagline"] else ""
+
   if inline_links:
     comment_line = ""
-    links_suffix = f"\n\n{build_post_links_block()}"
+    links_suffix = f"\n\n{build_post_links_block(group_idx)}"
   else:
     comment_line = (
-        "👇 Official app links (Shelf Sort, Woodslide Puzzle, Mega Mart Sort,"
-        " Film Box, Film Box TV & MOVIE ONE APP), Blogger, Facebook Group &"
+        f"👇 Download links for {app_names} + Blogger, Facebook Group &"
         " WhatsApp are in the comments below!\n\n"
         if include_comment_note
         else ""
@@ -452,7 +490,7 @@ def build_caption(
       f" {movie['vote_average']}/10 ({movie['vote_count']} votes)\n"
       f"⏱️ Runtime: {runtime_str} | 🎭 Genres: {movie['genres']}\n\n"
       f"📖 𝗦𝗧𝗢𝗥𝗬 𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪:\n{movie['overview']}\n\n"
-      "🍿 Stream thousands of movies in full HD on FILM BOX!\n"
+      f"{promo_line}\n"
       f"{comment_line}"
       f"{links_suffix}"
       f"\n\n{BASE_HASHTAGS}"
@@ -472,12 +510,18 @@ def is_comment_rate_limit(data: Dict[str, Any]) -> bool:
 
 
 def attach_links_to_post(
-    post_id: str, movie: Dict[str, Any], has_photo: bool = False
+    post_id: str,
+    movie: Dict[str, Any],
+    has_photo: bool = False,
+    group_idx: int = 0,
 ) -> bool:
-  """Updates the post with all links when commenting fails or hits rate limits."""
+  """Updates the post with the assigned 2-app group + community links when commenting fails."""
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}"
   updated_text = build_caption(
-      movie, include_comment_note=False, inline_links=True
+      movie,
+      include_comment_note=False,
+      inline_links=True,
+      group_idx=group_idx,
   )
   payload = {
       "message": updated_text,
@@ -489,8 +533,8 @@ def attach_links_to_post(
       body = response.json()
       if response.ok:
         print(
-            "  [OK] Comment limit/failure — all app & community links added to"
-            f" post {post_id}"
+            f"  [OK] Comment limit/failure — group {group_idx % 3 + 1} app &"
+            f" community links added to post {post_id}"
         )
         return True
       if is_comment_rate_limit(body):
@@ -551,9 +595,9 @@ def post_single_comment(
   return False, False
 
 
-def post_links_comments(post_id: str) -> Tuple[bool, bool]:
-  """Attempts all comments with a 1s gap. Returns (any_failed, rate_limited)."""
-  comments = build_comment_sequence()
+def post_links_comments(post_id: str, group_idx: int = 0) -> Tuple[bool, bool]:
+  """Attempts the 3 comments for the assigned group with a 1s gap."""
+  comments = build_comment_sequence(group_idx)
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
       time.sleep(1)
@@ -648,7 +692,7 @@ def post_app_to_facebook(app: Dict[str, Any]) -> str:
   return "error"
 
 
-def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
+def post_to_facebook_direct(movie: Dict[str, Any], group_idx: int = 0) -> str:
   """Returns 'ok', 'fatal_perm', 'spam_blocked', or 'error'."""
   global COMMENT_LIMIT_REACHED
   title = movie["title"]
@@ -659,6 +703,7 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
       movie,
       include_comment_note=not put_links_on_post,
       inline_links=put_links_on_post,
+      group_idx=group_idx,
   )
 
   if has_photo:
@@ -684,11 +729,16 @@ def post_to_facebook_direct(movie: Dict[str, Any]) -> str:
       data = response.json()
       if response.ok:
         target_post_id = data.get("post_id") or data.get("id")
-        print(f"[FB-DIRECT OK] Published '{title}' (Post ID: {target_post_id})")
+        print(
+            f"[FB-DIRECT OK] Published '{title}' [Group {group_idx % 3 + 1}]"
+            f" (Post ID: {target_post_id})"
+        )
         if target_post_id and not put_links_on_post:
-          comment_failed, _ = post_links_comments(target_post_id)
+          comment_failed, _ = post_links_comments(target_post_id, group_idx)
           if comment_failed:
-            attach_links_to_post(target_post_id, movie, has_photo)
+            attach_links_to_post(
+                target_post_id, movie, has_photo, group_idx
+            )
         return "ok"
 
       err_obj = data.get("error") or {}
@@ -786,7 +836,10 @@ def count_buffer_posts_today(channel_id: str, today_utc: str) -> Optional[int]:
 
 
 def post_to_buffer_facebook(
-    movie: Dict[str, Any], channel_id: str, scheduled_for: datetime
+    movie: Dict[str, Any],
+    channel_id: str,
+    scheduled_for: datetime,
+    group_idx: int = 0,
 ) -> bool:
   global BUFFER_DAILY_LIMIT_HIT
   if not BUFFER_API_KEY or not channel_id or BUFFER_DAILY_LIMIT_HIT:
@@ -794,7 +847,12 @@ def post_to_buffer_facebook(
   due_at_iso = scheduled_for.astimezone(timezone.utc).strftime(
       "%Y-%m-%dT%H:%M:%SZ"
   )
-  text = build_caption(movie, include_comment_note=False, inline_links=True)
+  text = build_caption(
+      movie,
+      include_comment_note=False,
+      inline_links=True,
+      group_idx=group_idx,
+  )
   mutation = """
     mutation CreateMoviePost($input: CreatePostInput!) {
       createPost(input: $input) {
@@ -944,7 +1002,7 @@ def main() -> None:
         break
       time.sleep(POST_DELAY_SECONDS)
 
-  # 2. Movie posts batch
+  # 2. Movie posts batch (rotating through the 3 media+game groups per post)
   for run_attempt in range(1, MAX_RUN_ATTEMPTS + 1):
     remaining_direct = max(0, DIRECT_FB_COUNT - fb_direct_ok)
     if remaining_direct == 0 or abort_run:
@@ -975,7 +1033,8 @@ def main() -> None:
       attempts_without_movie = 0
       pool_ids.add(movie["id"])
 
-      status = post_to_facebook_direct(movie)
+      group_idx = fb_direct_ok % 3
+      status = post_to_facebook_direct(movie, group_idx)
       if status == "ok":
         posted_ids.add(movie["id"])
         fb_direct_ok += 1
@@ -1003,7 +1062,10 @@ def main() -> None:
         slot_time = base_time + timedelta(
             hours=(buffer_scheduled_today + idx) * BUFFER_INTERVAL_HOURS
         )
-        if post_to_buffer_facebook(movie, BUFFER_FB_CHANNEL_ID, slot_time):
+        group_idx = (buffer_scheduled_today + idx) % 3
+        if post_to_buffer_facebook(
+            movie, BUFFER_FB_CHANNEL_ID, slot_time, group_idx
+        ):
           posted_ids.add(movie["id"])
           buf_fb_ok += 1
           buffer_scheduled_today += 1
