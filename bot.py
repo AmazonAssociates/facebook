@@ -61,6 +61,7 @@ MOVIE_ONE_APP_LINK = "https://drive.google.com/file/d/1xb7cPkyD5LM76vZ_bIiR8kssZ
 SHELF_SORT_LINK = "https://drive.google.com/file/d/1nM02IkAQLLxzpiWlxg-qqOFhQrFsbIrq/view?usp=sharing"
 WOODSLIDE_PUZZLE_LINK = "https://drive.google.com/file/d/1hAD42WUxKGa-JFKp7xVw95GiL3m5oNDw/view?usp=sharing"
 MEGA_MART_SORT_LINK = "https://drive.google.com/file/d/1kGV2DVJi9TqSXQ6TaficLgYUXZGTUh1i/view?usp=sharing"
+GAPSHOT_LINK = "https://drive.google.com/file/d/1WIEQK3BtNQLUCQESC6xGO7wMSLDy3vzf/view?usp=sharing"
 
 FB_GROUP_LINK = os.getenv(
     "FB_GROUP_LINK", "https://www.facebook.com/share/g/19zsQAbGu7/"
@@ -293,6 +294,16 @@ def build_mega_mart_sort_text() -> str:
   )
 
 
+def build_gapshot_text() -> str:
+  return (
+      "🏹 𝗚𝗔𝗣𝗦𝗛𝗢𝗧 - 𝗣𝗥𝗘𝗖𝗜𝗦𝗜𝗢𝗡 𝗔𝗥𝗖𝗛𝗘𝗥𝗬 𝗣𝗨𝗭𝗭𝗟𝗘:\n"
+      "🎯 Time your shot, fire through rotating wooden rings, and hit the"
+      " glowing target without colliding with stuck arrows! Simple to play,"
+      " thrilling to master.\n"
+      f"🚀 Install GapShot: {GAPSHOT_LINK}"
+  )
+
+
 def build_film_box_text() -> str:
   return (
       "📲 𝗙𝗜𝗟𝗠 𝗕𝗢𝗫:\n"
@@ -343,6 +354,15 @@ def get_app_posts() -> List[Dict[str, Any]]:
   """Dedicated app posts with all screenshot filenames (served from ASSETS_BASE_URL)."""
   return [
       {
+          "name": "GapShot",
+          "text": build_gapshot_text(),
+          "images": ["shot.png", "shot1.png", "shot2.png"],
+          "hashtags": (
+              "#GapShot #ArcheryGame #PuzzleGame #AndroidGames #MobileGaming"
+              " #viral #trending"
+          ),
+      },
+      {
           "name": "Shelf Sort",
           "text": build_shelf_sort_text(),
           "images": ["sh1.png", "sh2.png"],
@@ -390,7 +410,7 @@ def get_app_posts() -> List[Dict[str, Any]]:
       {
           "name": "Film Box",
           "text": build_film_box_text(),
-          "images": [],
+          "images": ["tv1.png", "tv2.png", "tv3.png"],
           "hashtags": (
               "#FilmBox #Movies #Streaming #MovieNight #AndroidApp #viral"
               " #trending"
@@ -400,15 +420,15 @@ def get_app_posts() -> List[Dict[str, Any]]:
 
 
 def get_app_groups() -> List[Dict[str, Any]]:
-  """3 groups that pair 1 media/TV app with 1 game so every movie post stays relevant."""
+  """3 groups that pair media/TV apps with games so every movie post stays relevant."""
   return [
       {
           "promo_line": (
-              "🍿 Watch on Film Box or play Shelf Sort — featured downloads on"
-              " this post!"
+              "🍿 Watch on Film Box or test your aim in GapShot & Shelf Sort!"
           ),
           "apps": [
               ("Film Box", build_film_box_text()),
+              ("GapShot", build_gapshot_text()),
               ("Shelf Sort", build_shelf_sort_text()),
           ],
       },
@@ -436,7 +456,7 @@ def get_app_groups() -> List[Dict[str, Any]]:
 
 
 def build_post_links_block(group_idx: int) -> str:
-  """On-post fallback links for the assigned 2-app group + community links."""
+  """On-post fallback links for the assigned app group + community links."""
   groups = get_app_groups()
   selected = groups[group_idx % len(groups)]["apps"]
   return "\n\n".join(
@@ -445,7 +465,7 @@ def build_post_links_block(group_idx: int) -> str:
 
 
 def build_comment_sequence(group_idx: int) -> List[Tuple[str, str]]:
-  """Comments for the assigned 2-app group + community links (3 comments total)."""
+  """Comments for the assigned app group + community links."""
   groups = get_app_groups()
   selected = groups[group_idx % len(groups)]["apps"]
   comments = [(
@@ -465,7 +485,7 @@ def build_caption(
 ) -> str:
   groups = get_app_groups()
   group = groups[group_idx % len(groups)]
-  app_names = " & ".join(name for name, _ in group["apps"])
+  app_names = ", ".join(name for name, _ in group["apps"])
   promo_line = group["promo_line"]
 
   runtime_str = f"{movie['runtime']} mins" if movie["runtime"] else "Feature Film"
@@ -515,7 +535,7 @@ def attach_links_to_post(
     has_photo: bool = False,
     group_idx: int = 0,
 ) -> bool:
-  """Updates the post with the assigned 2-app group + community links when commenting fails."""
+  """Updates the post with the assigned app group + community links when commenting fails."""
   url = f"https://graph.facebook.com/{GRAPH_API_VERSION}/{post_id}"
   updated_text = build_caption(
       movie,
@@ -596,7 +616,7 @@ def post_single_comment(
 
 
 def post_links_comments(post_id: str, group_idx: int = 0) -> Tuple[bool, bool]:
-  """Attempts the 3 comments for the assigned group with a 1s gap."""
+  """Attempts the comments for the assigned group with a 1s gap."""
   comments = build_comment_sequence(group_idx)
   for idx, (label, text) in enumerate(comments):
     if idx > 0:
