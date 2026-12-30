@@ -62,6 +62,7 @@ SHELF_SORT_LINK = "https://drive.google.com/file/d/1nM02IkAQLLxzpiWlxg-qqOFhQrFs
 WOODSLIDE_PUZZLE_LINK = "https://drive.google.com/file/d/1hAD42WUxKGa-JFKp7xVw95GiL3m5oNDw/view?usp=sharing"
 MEGA_MART_SORT_LINK = "https://drive.google.com/file/d/1kGV2DVJi9TqSXQ6TaficLgYUXZGTUh1i/view?usp=sharing"
 GAPSHOT_LINK = "https://drive.google.com/file/d/1WIEQK3BtNQLUCQESC6xGO7wMSLDy3vzf/view?usp=sharing"
+BUGGY_RUN_LINK = "https://drive.google.com/file/d/1Ov1YeII1U9rU3klanC9zrW9F5XpG21qe/view?usp=drive_link"
 
 FB_GROUP_LINK = os.getenv(
     "FB_GROUP_LINK", "https://www.facebook.com/share/g/19zsQAbGu7/"
@@ -265,6 +266,16 @@ def fetch_category_movie(
   return None
 
 
+def build_buggy_run_text() -> str:
+  return (
+      "🏎️ 𝗕𝗨𝗚𝗚𝗬 𝗥𝗨𝗡 - 𝟯𝗗 𝗢𝗙𝗙-𝗥𝗢𝗔𝗗 𝗔𝗖𝗧𝗜𝗢𝗡 𝗚𝗔𝗠𝗘:\n"
+      "🌿 Race across dynamic 3D terrain in full-screen landscape with smooth"
+      " drag/tap controls, weather shifts, and 30-minute free trial play"
+      " (full unlock available).\n"
+      f"🚀 Install Buggy Run: {BUGGY_RUN_LINK}"
+  )
+
+
 def build_shelf_sort_text() -> str:
   return (
       "🛒 𝗦𝗛𝗘𝗟𝗙 𝗦𝗢𝗥𝗧 - 𝗦𝗔𝗧𝗜𝗦𝗙𝗬𝗜𝗡𝗚 𝗣𝗨𝗭𝗭𝗟𝗘 𝗚𝗔𝗠𝗘:\n"
@@ -354,6 +365,21 @@ def get_app_posts() -> List[Dict[str, Any]]:
   """Dedicated app posts with all screenshot filenames (served from ASSETS_BASE_URL)."""
   return [
       {
+          "name": "Buggy Run",
+          "text": build_buggy_run_text(),
+          "images": [
+              "buggy.png",
+              "buggy1.png",
+              "buggy2.png",
+              "buggy3.png",
+              "byggy4.png",
+          ],
+          "hashtags": (
+              "#BuggyRun #RacingGame #3DGame #AndroidGames #MobileGaming"
+              " #viral #trending"
+          ),
+      },
+      {
           "name": "GapShot",
           "text": build_gapshot_text(),
           "images": ["shot.png", "shot1.png", "shot2.png"],
@@ -424,10 +450,11 @@ def get_app_groups() -> List[Dict[str, Any]]:
   return [
       {
           "promo_line": (
-              "🍿 Watch on Film Box or test your aim in GapShot & Shelf Sort!"
+              "🍿 Watch on Film Box or race in Buggy Run & GapShot!"
           ),
           "apps": [
               ("Film Box", build_film_box_text()),
+              ("Buggy Run", build_buggy_run_text()),
               ("GapShot", build_gapshot_text()),
               ("Shelf Sort", build_shelf_sort_text()),
           ],
